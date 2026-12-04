@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elon Musk Story — Paper Cutout Diorama Engine</title>
+  <style>
+    @font-face {
+      font-family: 'Anton';
+      src: url('/fonts/Anton-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Patrick Hand';
+      src: url('/fonts/PatrickHand-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Courier Prime';
+      src: url('/fonts/CourierPrime-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0e0e0e;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="720" height="1280"></canvas>
+  <script src="/paper-engine.js"></script>
+  <script src="/scenes.js"></script>
+  <script src="/timeline.js"></script>
+  <script>
+    const stage = document.getElementById('stage');
+    const ctx = stage.getContext('2d');
+
+    async function ensureReady() {
+      // Force-load all custom fonts before frame 0!
+      await Promise.all([
+        document.fonts.load('48px "Anton"'),
+        document.fonts.load('24px "Patrick Hand"'),
+        document.fonts.load('20px "Courier Prime"'),
+      ]);
+      await document.fonts.ready;
+      window.PaperEngine.initPaperTextures();
+    }
+
+    function canvasToBlob(c, type, quality) {
+      return new Promise((resolve) => c.toBlob(resolve, type, quality));
+    }
+
+    window.runRenderJob = async function (mode) {
+      try {
+        await ensureReady();
+        const fps = window.ElonTimeline.FPS;
+        const total = window.ElonTimeline.TOTAL_FRAMES;
+
+        if (mode === 'chars') {
+          // ---- CHARACTER DESIGN SHEET (faces & outfits test page) ----
+          const PE = window.PaperEngine;
+          ctx.fillStyle = '#EDE6D4';
+          ctx.fillRect(0, 0, 720, 1280);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#181818';
+          ctx.font = '46px "Anton"';
+          ctx.fillText('CHARACTER DESIGN SHEET', 360, 72);
+          ctx.font = '26px "Patrick Hand"';
+          ctx.fillStyle = '#5A5142';
+          ctx.fillText('paper-cutout marionette puppets — moods, faces & outfits', 360, 110);
+
+          const V = [
+            { label: 'CHILD · SAD', cfg: { child: true, outfit: 'blazer', topColor: '#4F709C', pantsColor: '#5B4B3A', hairStyle: 'elon_kid', bruised: true, seed: 11 }, pose: { ...PE.PUPPET_POSES.sad } },
+            { label: 'CHILD · LAUGH', cfg: { child: true, outfit: 'tshirt', topColor: '#C9503E', pantsColor: '#4D3D30', hairStyle: 'elon_kid', freckles: true, seed: 22 }, pose: { ...PE.PUPPET_POSES.laugh } },
+            { label: 'CHILD · SHOCK', cfg: { child: true, outfit: 'blazer', topColor: '#4F709C', pantsColor: '#5B4B3A', hairStyle: 'elon_kid', seed: 33 }, pose: { ...PE.PUPPET_POSES.shock } },
+            { label: 'TEEN · GRIT', cfg: { shoulderW: 27, outfit: 'hoodie', topColor: '#4E6653', pantsColor: '#3B3E3C', hairStyle: 'spiky', seed: 44 }, pose: { ...PE.PUPPET_POSES.grit } },
+            { label: 'ADULT · DETERMINED', cfg: { outfit: 'blazer', topColor: '#3E5C86', pantsColor: '#3B3E3C', hairStyle: 'elon_adult', beard: 'stubble', seed: 55 }, pose: { ...PE.PUPPET_POSES.determined } },
+            { label: 'ADULT · EXPLAIN', cfg: { outfit: 'suit', topColor: '#2E3A4E', pantsColor: '#23282E', hairStyle: 'exec', glasses: true, beard: 'stubble', seed: 66 }, pose: { ...PE.PUPPET_POSES.explaining } },
+            { label: 'ADULT · CHEER', cfg: { outfit: 'tshirt', topColor: '#3E6E5E', pantsColor: '#4D3D30', hairStyle: 'elon_adult', seed: 77 }, pose: { ...PE.PUPPET_POSES.cheer } },
+            { label: 'ADULT · ANGRY', cfg: { outfit: 'hoodie', topColor: '#5A4632', pantsColor: '#3B3E3C', hairStyle: 'exec', faceShape: 'square', seed: 88 }, pose: { ...PE.PUPPET_POSES.angry } },
+          ];
+          for (let i = 0; i < V.length; i++) {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            const px = 195 + col * 330;
+            const py = 372 + row * 228;
+            PE.drawPuppet(ctx, { x: px, y: py, scale: 0.62, strings: true, ...V[i].cfg }, V[i].pose, 0.6);
+            ctx.fillStyle = '#3A322A';
+            ctx.font = '23px "Patrick Hand"';
+            ctx.fillText(V[i].label, px, py + 28);
+          }
+          PE.applyPaperFinish(ctx, 0.8, { dust: false });
+          const blob = await canvasToBlob(stage, 'image/jpeg', 0.94);
+          await fetch('/preview-frame?idx=chars', { method: 'POST', body: blob });
+          await fetch('/done', { method: 'POST' });
+          return;
+        }
+
+        if (mode === 'preview') {
+          const sampleTimes = [
+            0.8, 2.35, 4.2, 8.2,
+            11.4, 14.8, 18.2, 22.4,
+            26.8, 30.8, 35.4, 39.2,
+            42.4, 44.4, 45.8, 48.4
+          ];
+          for (let i = 0; i < sampleTimes.length; i++) {
+            window.ElonTimeline.renderFrameAtTime(ctx, sampleTimes[i]);
+            const blob = await canvasToBlob(stage, 'image/jpeg', 0.94);
+            await fetch(`/preview-frame?idx=${i}&t=${sampleTimes[i]}`, {
+              method: 'POST',
+              body: blob,
+            });
+          }
+          await fetch('/done', { method: 'POST' });
+          return;
+        }
+
+        // Full 1,500-frame render streamed directly to local Node -> FFmpeg stdin
+        for (let f = 0; f < total; f++) {
+          const t = f / fps;
+          window.ElonTimeline.renderFrameAtTime(ctx, t);
+          const blob = await canvasToBlob(stage, 'image/jpeg', 0.95);
+          await fetch(`/frame?f=${f}`, {
+            method: 'POST',
+            body: blob,
+          });
+        }
+        await fetch('/done', { method: 'POST' });
+      } catch (err) {
+        await fetch('/error', {
+          method: 'POST',
+          body: String(err && err.stack ? err.stack : err),
+        });
+      }
+    };
+
+    // Auto-start when query param ?mode=preview or ?mode=full is present
+    window.addEventListener('load', () => {
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get('mode');
+      if (mode) {
+        window.runRenderJob(mode);
+      }
+    });
+  </script>
+</body>
+</html>
