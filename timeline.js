@@ -10,6 +10,8 @@
     transitionSplitDoors,
     transitionTornWipe,
     transitionSmokeBurst,
+    transitionWhipPan,
+    transitionVehicleWipe,
   } = window.PaperEngine;
   const S = window.ElonScenes;
 
@@ -44,7 +46,7 @@
       zoomFrom: 1.0,
       zoomTo: 1.035,
       seam: false,
-      trans: { type: 'split', dur: 0.50 },
+      trans: { type: 'wall3d', dur: 1.15, years: ['2026', '1983'] },
     },
     {
       id: 'pretoria',
@@ -54,7 +56,7 @@
       zoomFrom: 1.0,
       zoomTo: 1.035,
       seam: true,
-      trans: { type: 'wall3d', dur: 0.55 },
+      trans: { type: 'whip', dur: 0.52 },
     },
     {
       id: 'blastar',
@@ -64,7 +66,7 @@
       zoomFrom: 1.0,
       zoomTo: 1.02,
       seam: false,
-      trans: { type: 'torn_right', dur: 0.50 },
+      trans: { type: 'vehicle', dur: 0.9, variant: 'bus' },
     },
     {
       id: 'boiler',
@@ -74,7 +76,7 @@
       zoomFrom: 1.0,
       zoomTo: 1.04,
       seam: false,
-      trans: { type: 'wall3d', dur: 0.50 },
+      trans: { type: 'wall3d', dur: 1.15, years: ['1989', '1995'] },
     },
     {
       id: 'zip2',
@@ -94,7 +96,7 @@
       zoomFrom: 1.02,
       zoomTo: 1.0,
       seam: false,
-      trans: { type: 'smoke', dur: 0.72 },
+      trans: { type: 'smoke', dur: 1.0, tint: ['#F4EFE4', '#D94A3A', '#E8842C'] },
     },
     {
       id: 'explosions',
@@ -104,7 +106,7 @@
       zoomFrom: 1.0,
       zoomTo: 1.045,
       seam: false,
-      trans: { type: 'wall3d', dur: 0.50 },
+      trans: { type: 'whip', dur: 0.52 },
     },
     {
       id: 'crisis2008',
@@ -124,7 +126,7 @@
       zoomFrom: 1.02,
       zoomTo: 1.0,
       seam: false,
-      trans: { type: 'split', dur: 0.46 },
+      trans: { type: 'wall3d', dur: 1.15, years: ['2008', '2026'] },
     },
     {
       id: 'silhouette',
@@ -134,7 +136,7 @@
       zoomFrom: 1.0,
       zoomTo: 1.045,
       seam: false,
-      trans: { type: 'wall3d', dur: 0.48 },
+      trans: { type: 'split', dur: 0.46 },
     },
     {
       id: 'yearWall',
@@ -252,7 +254,7 @@
       if (tp === 'portal') {
         transitionPortalZoom(mainCtx, bufA, bufB, shot.trans.rect, rawP);
       } else if (tp === 'wall3d') {
-        transition3DWallTurn(mainCtx, bufA, bufB, rawP);
+        transition3DWallTurn(mainCtx, bufA, bufB, rawP, shot.trans);
       } else if (tp === 'split') {
         transitionSplitDoors(mainCtx, bufA, bufB, rawP);
       } else if (tp === 'torn_right') {
@@ -260,18 +262,11 @@
       } else if (tp === 'torn_up') {
         transitionTornWipe(mainCtx, bufA, bufB, rawP, 'up');
       } else if (tp === 'smoke') {
-        transitionSmokeBurst(mainCtx, bufA, bufB, rawP);
-      } else if (tp === 'accordion') {
-        // Series-2 paper-physics transitions
-        window.PaperEngine.transitionAccordionFold(mainCtx, bufA, bufB, rawP);
-      } else if (tp === 'pageturn') {
-        window.PaperEngine.transitionPageTurn(mainCtx, bufA, bufB, rawP);
-      } else if (tp === 'crumple') {
-        window.PaperEngine.transitionCrumpleToss(mainCtx, bufA, bufB, rawP);
-      } else if (tp === 'plane') {
-        window.PaperEngine.transitionFoldToPlane(mainCtx, bufA, bufB, rawP);
-      } else if (tp === 'shred') {
-        window.PaperEngine.transitionShredFall(mainCtx, bufA, bufB, rawP);
+        transitionSmokeBurst(mainCtx, bufA, bufB, rawP, shot.trans);
+      } else if (tp === 'whip') {
+        transitionWhipPan(mainCtx, bufA, bufB, rawP);
+      } else if (tp === 'vehicle') {
+        transitionVehicleWipe(mainCtx, bufA, bufB, rawP, shot.trans);
       }
     } else {
       renderSingleShot(mainCtx, shot, t, prevLeadIn);

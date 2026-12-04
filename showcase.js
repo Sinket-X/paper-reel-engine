@@ -1,21 +1,53 @@
-// TRANSITION SHOWCASE Timeline — demonstrates ONE transition between 3 scenes.
-// Driven by URL param ?tr=accordion|pageturn|crumple|plane|shred
+// TRANSITION SHOWCASE Timeline — demonstrates ONE masterclass transition
+// between 3 scenes. Driven by URL param ?tr=portal|wall3d|whip|vehicle|smoke
 // Used by: node render.js --showcase=<name>  →  ~/trans_<name>.mp4
 (function () {
-  const { W, H, applyPaperFinish, drawPaperTag } = window.PaperEngine;
+  const PE = window.PaperEngine;
+  const { W, H, applyPaperFinish, drawPaperTag } = PE;
   const S = window.ElonScenes;
 
   const params = new URLSearchParams(window.location.search);
-  const TR = (params.get('tr') || 'accordion').toLowerCase();
+  const TR = (params.get('tr') || 'portal').toLowerCase();
 
   const DEF = {
-    accordion: { fn: window.PaperEngine.transitionAccordionFold, label: 'ACCORDION FOLD' },
-    pageturn: { fn: window.PaperEngine.transitionPageTurn, label: 'PAGE TURN' },
-    crumple: { fn: window.PaperEngine.transitionCrumpleToss, label: 'CRUMPLE & TOSS' },
-    plane: { fn: window.PaperEngine.transitionFoldToPlane, label: 'FOLD TO PAPER PLANE' },
-    shred: { fn: window.PaperEngine.transitionShredFall, label: 'SHRED FALL' },
+    portal: {
+      fn: (m, a, b, p, o) => PE.transitionPortalZoom(m, a, b, o.rect, p),
+      label: 'PORTAL ZOOM',
+      opts: [
+        { rect: { x: 430, y: 295, w: 205, h: 255 } },
+        { rect: { x: 268, y: 402, w: 184, h: 228 } },
+      ],
+      scenes: ['scene01_hook', 'scene02_modern', 'scene04_blastar'],
+    },
+    wall3d: {
+      fn: (m, a, b, p, o) => PE.transition3DWallTurn(m, a, b, p, o),
+      label: 'YEAR-WALL DOUBLE DOORS',
+      opts: [{ years: ['2026', '1983'] }, { years: ['2008', '2026'] }],
+      scenes: ['scene02_modern', 'scene05_boiler', 'scene10_nasa'],
+    },
+    whip: {
+      fn: (m, a, b, p) => PE.transitionWhipPan(m, a, b, p),
+      label: 'WHIP PAN',
+      opts: [null, null],
+      scenes: ['scene03_pretoria', 'scene06_zip2', 'scene08_explosions'],
+    },
+    vehicle: {
+      fn: (m, a, b, p, o) => PE.transitionVehicleWipe(m, a, b, p, o),
+      label: 'VEHICLE WIPE',
+      opts: [{ variant: 'bus' }, { variant: 'car' }],
+      scenes: ['scene04_blastar', 'scene06_zip2', 'scene09_crisis2008'],
+    },
+    smoke: {
+      fn: (m, a, b, p, o) => PE.transitionSmokeBurst(m, a, b, p, o),
+      label: 'SMOKE BURST',
+      opts: [
+        { tint: ['#F4EFE4', '#D94A3A', '#E8842C'] },
+        { tint: ['#F4EFE4', '#3E6FB8', '#E8842C'] },
+      ],
+      scenes: ['scene07_allin', 'scene08_explosions', 'scene11_silhouette'],
+    },
   };
-  const cfg = DEF[TR] || DEF.accordion;
+  const cfg = DEF[TR] || DEF.portal;
 
   const bufA = document.createElement('canvas');
   bufA.width = W; bufA.height = H;
@@ -25,15 +57,17 @@
   bufB.width = W; bufB.height = H;
   const ctxB = bufB.getContext('2d');
 
-  // 3 visually-distinct scenes × 3.2s; the showcased transition (1.15s) plays
-  // twice: scene1→scene2 and scene2→scene3.
+  // 3 visually-distinct scenes × 3.2s; the showcased transition plays twice.
   const SHOT_DUR = 3.2;
-  const TRANS_DUR = 1.15;
-  const SHOTS = [
-    { id: 'night', start: 0.0, end: SHOT_DUR, fn: S.scene02_modern, zoomFrom: 1.0, zoomTo: 1.04 },
-    { id: 'boiler', start: SHOT_DUR, end: SHOT_DUR * 2, fn: S.scene05_boiler, zoomFrom: 1.04, zoomTo: 1.0 },
-    { id: 'nasa', start: SHOT_DUR * 2, end: SHOT_DUR * 3, fn: S.scene10_nasa, zoomFrom: 1.0, zoomTo: 1.045 },
-  ];
+  const TRANS_DUR = TR === 'wall3d' ? 1.3 : 1.15;
+  const SHOTS = cfg.scenes.map((name, i) => ({
+    id: name,
+    start: i * SHOT_DUR,
+    end: (i + 1) * SHOT_DUR,
+    fn: S[name],
+    zoomFrom: i === 1 ? 1.04 : 1.0,
+    zoomTo: i === 1 ? 1.0 : 1.04,
+  }));
 
   function renderSingleShot(targetCtx, shot, t, leadIn = 0) {
     const effectiveStart = shot.start - leadIn;
@@ -67,16 +101,16 @@
       const rawP = (t - (shot.end - TRANS_DUR)) / TRANS_DUR;
       renderSingleShot(ctxA, shot, t, prevLeadIn);
       renderSingleShot(ctxB, nextShot, t, TRANS_DUR);
-      cfg.fn(mainCtx, bufA, bufB, rawP);
+      const opts = cfg.opts[activeIdx] || null;
+      cfg.fn(mainCtx, bufA, bufB, rawP, opts || {});
 
-      // Label tag pops in during the transition, drifts out at the end
       if (rawP > 0.04 && rawP < 0.94) {
         const pop = Math.min(1, (rawP - 0.04) / 0.16);
         mainCtx.save();
         mainCtx.globalAlpha = rawP > 0.8 ? Math.max(0, (0.94 - rawP) / 0.14) : 1;
-        drawPaperTag(mainCtx, cfg.label, 360, 132, {
+        drawPaperTag(mainCtx, cfg.label, 360, 118, {
           variant: 'cream',
-          fontSize: 34,
+          fontSize: 30,
           tilt: 1.6,
           progress: pop,
           seed: 610,

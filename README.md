@@ -51,29 +51,33 @@ node render.js                    # → ~/elon_musk_story.mp4
 - Child & adult body proportions (`child: true`, `shoulderW`, `headScale`)
 - Torn-white-paper subtitles with crimson active-word highlighting
 - Tilted spring pop-in paper tags (yellow/cream)
-- **11 transitions in two series:**
-  - Series 1 (classic): portal zoom · 3D wall turn · split doors · torn wipes · smoke burst
-  - Series 2 (paper physics): **accordion fold** · **page turn** · **crumple & toss** · **fold-to-paper-plane** · **shred fall**
+- **8 transitions, all reverse-engineered frame-by-frame from the reference reels:**
+  - `portal` — 3-phase zoom-through (window *previews* the next scene first!)
+  - `wall3d` — double-door + cream year-wall with **odometer-rolling digits** (2026 → 1983)
+  - `whip` — heavy motion-blur frame slide with speed lines + settle bounce
+  - `vehicle` — blurred paper bus/car squeegee-wipe revealing the next scene behind it
+  - `split` doors · `torn` wipes · `smoke` burst in the next scene's palette
 - 14 ready pose presets (`PaperEngine.PUPPET_POSES`)
 
 ## Transition showcase
 
-Preview any paper-physics transition in a 9.6s demo reel (3 scenes, transition plays twice):
+Preview any transition in a 9.6s demo reel (3 scenes, transition plays twice):
 
 ```bash
-node render.js --showcase=accordion   # zigzag paper columns fold away one-by-one
-node render.js --showcase=pageturn    # scene lifts like a book page & drifts off
-node render.js --showcase=crumple     # scene crumples into a ball & gets tossed
-node render.js --showcase=plane       # scene folds twice → paper plane swoops off
-node render.js --showcase=shred       # scene rips into strips that flutter down
+node render.js --showcase=portal     # 3-phase window zoom-through
+node render.js --showcase=wall3d     # double doors + odometer year-wall 2026→1983
+node render.js --showcase=whip       # motion-blur whip pan
+node render.js --showcase=vehicle    # blurred bus squeegee wipe
+node render.js --showcase=smoke      # palette-matched paper smoke blast
 ```
 
 Rendered demos live in [`assets/transitions/`](assets/transitions/) — plus the combined
-48s showreel `all_5_paper_transitions.mp4`.
+48s showreel `all_5_masterclass_transitions.mp4`.
 
-In your story's `timeline.js`, set `trans: { type: 'crumple', dur: 1.1 }` etc. — match the
-transition to the story beat (failure → crumple, launch → plane, collapse → shred…).
-See `SKILL.md` for the full emotion-matching cheat sheet.
+In your story's `timeline.js`: `trans: { type: 'wall3d', dur: 1.15, years: ['2026','1983'] }`,
+`trans: { type: 'vehicle', dur: 0.9, variant: 'bus' }`,
+`trans: { type: 'smoke', dur: 1.0, tint: ['#F4EFE4', '#D94A3A', '#E8842C'] }` —
+match the transition to the story beat (see SKILL.md cheat sheet).
 
 ## Files
 

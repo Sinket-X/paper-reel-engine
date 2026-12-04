@@ -1229,92 +1229,211 @@
   }
 
   // 1) Portal Zoom-Through (Scene B appears inside a glowing frame in Scene A, then zooms full-screen!)
+  // 1) PORTAL ZOOM — reference-accurate (jensen-story 8.9s): the window first
+  //    PREVIEWS the next scene inside it (teaser zoom + warm pulse), then the
+  //    camera pushes through — window expands faster than the frame — bright
+  //    landing flash, settle.
   function transitionPortalZoom(ctx, canvasA, canvasB, rect, rawP) {
-    const p = easeInOutCubic(Math.max(0, Math.min(1, rawP)));
-    // Compute zoom transform so at p=0 rect is at rect, and at p=1 rect maps to [0,0,W,H]
-    const scaleEnd = Math.max(W / rect.w, H / rect.h);
-    const scale = 1 + (scaleEnd - 1) * Math.pow(p, 1.55);
+    const p = Math.max(0, Math.min(1, rawP));
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2;
 
-    ctx.save();
-    // Translate center of portal toward screen center while scaling up
-    const targetX = cx + (W / 2 - cx) * p;
-    const targetY = cy + (H / 2 - cy) * p;
-    ctx.translate(targetX, targetY);
-    ctx.scale(scale, scale);
-    ctx.translate(-cx, -cy);
-
-    ctx.drawImage(canvasA, 0, 0);
-
-    // Draw Scene B clipped inside the glowing portal rect!
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(rect.x, rect.y, rect.w, rect.h);
-    ctx.clip();
-    ctx.drawImage(canvasB, rect.x, rect.y, rect.w, rect.h);
-    // Warm portal flash during initial reveal
-    if (p < 0.35) {
-      ctx.fillStyle = `rgba(255, 248, 220, ${(1 - p / 0.35) * 0.65})`;
+    if (p < 0.42) {
+      // PHASE A — preview: A static, B teased inside the window
+      ctx.drawImage(canvasA, 0, 0);
+      const q = p / 0.42;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rect.x, rect.y, rect.w, rect.h);
+      ctx.clip();
+      const bz = 1.08 + q * 0.16;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(bz, bz);
+      ctx.translate(-W / 2, -H / 2);
+      ctx.drawImage(canvasB, 0, 0);
+      ctx.restore();
+      ctx.fillStyle = `rgba(255, 244, 206, ${0.28 + 0.36 * Math.sin(q * Math.PI)})`;
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      ctx.strokeStyle = `rgba(255, 240, 200, ${0.55 * q})`;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+      ctx.restore();
+    } else if (p < 0.88) {
+      // PHASE B — push through: frame drifts, window EXPANDS aggressively
+      const q = (p - 0.42) / 0.46;
+      const frameScale = 1 + q * 0.55;
+      const expand = 1 + Math.pow(q, 1.3) * 7.2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(frameScale, frameScale);
+      ctx.translate(-cx, -cy);
+      ctx.drawImage(canvasA, 0, 0);
+      const rw = (rect.w * expand) / frameScale;
+      const rh = (rect.h * expand) / frameScale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - rw / 2, cy - rh / 2, rw, rh);
+      ctx.clip();
+      ctx.drawImage(canvasB, 0, 0);
+      const flash = Math.pow(q, 2.2) * 0.5;
+      const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(rw, rh) * 0.6);
+      rg.addColorStop(0, `rgba(255, 248, 224, ${flash})`);
+      rg.addColorStop(1, 'rgba(255, 248, 224, 0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(cx - rw / 2, cy - rh / 2, rw, rh);
+      ctx.restore();
+      const vg = ctx.createRadialGradient(cx, cy, W * 0.18, cx, cy, W * 0.75);
+      vg.addColorStop(0, 'rgba(12, 8, 5, 0)');
+      vg.addColorStop(1, `rgba(12, 8, 5, ${0.42 * Math.sin(q * Math.PI)})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(-W, -H, W * 3, H * 3);
+      ctx.restore();
+    } else {
+      // PHASE C — landing settle
+      const q = (p - 0.88) / 0.12;
+      const s = 1.06 - 0.06 * easeInOutCubic(q);
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(s, s);
+      ctx.translate(-W / 2, -H / 2);
+      ctx.drawImage(canvasB, 0, 0);
+      ctx.restore();
+      if (q < 0.6) {
+        ctx.fillStyle = `rgba(255, 248, 224, ${(1 - q / 0.6) * 0.22})`;
+        ctx.fillRect(0, 0, W, H);
+      }
     }
-    ctx.restore();
-
-    ctx.restore();
   }
 
   // 2) 3D Hinged Theatre Wall Rotation (perspective vertical-strip cube turn, exact match to 7.4s & 40.3s!)
-  function transition3DWallTurn(ctx, canvasA, canvasB, rawP) {
-    const p = easeInOutCubic(Math.max(0, Math.min(1, rawP)));
-    ctx.fillStyle = '#181411';
-    ctx.fillRect(0, 0, W, H);
-
-    const strips = 48;
-    const angleA = p * (Math.PI / 2); // 0 -> 90 deg
-    const angleB = (1 - p) * (Math.PI / 2); // 90 -> 0 deg
-    const splitX = W * (1 - p);
-
-    // Left turning wall (Scene A hinging away on left edge)
-    if (splitX > 2) {
-      for (let i = 0; i < strips; i++) {
-        const u0 = i / strips;
-        const u1 = (i + 1) / strips;
-        const sx = u0 * W;
-        const sw = W / strips + 1;
-        const dx0 = u0 * splitX;
-        const dx1 = u1 * splitX;
-        // Perspective vertical foreshortening away from hinge
-        const depth = Math.sin(angleA) * u0 * 0.16;
-        const dh = H * (1 - depth);
-        const dy = (H - dh) / 2;
-        ctx.drawImage(canvasA, sx, 0, sw, H, dx0, dy, dx1 - dx0 + 1, dh);
+  // Cached cream year-wall (reference: 2026 → 1973 cardstock wall, big red Anton year)
+  const yearWallCache = new Map();
+  function getYearWallCanvas(year) {
+    let c = yearWallCache.get(String(year));
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const b = c.getContext('2d');
+      b.fillStyle = '#EFE8D4';
+      b.fillRect(0, 0, W, H);
+      b.strokeStyle = 'rgba(150, 138, 116, 0.18)';
+      b.lineWidth = 2;
+      b.beginPath(); b.moveTo(W / 2, 0); b.lineTo(W / 2, H); b.stroke();
+      b.strokeStyle = 'rgba(150, 138, 116, 0.10)';
+      for (let i = 1; i < 6; i++) {
+        b.beginPath(); b.moveTo(0, (H / 6) * i); b.lineTo(W, (H / 6) * i); b.stroke();
       }
-      // Dynamic shadow as wall turns away from light
-      ctx.fillStyle = `rgba(10, 7, 5, ${p * 0.55})`;
-      ctx.fillRect(0, 0, splitX, H);
+      const g = b.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.72);
+      g.addColorStop(0, 'rgba(255, 252, 240, 0.16)');
+      g.addColorStop(1, 'rgba(112, 98, 74, 0.22)');
+      b.fillStyle = g;
+      b.fillRect(0, 0, W, H);
+      b.fillStyle = '#C8352B';
+      b.font = '150px "Anton", sans-serif';
+      b.textAlign = 'center';
+      b.textBaseline = 'middle';
+      b.fillText(String(year), W / 2, H * 0.46);
+      yearWallCache.set(String(year), c);
     }
+    return c;
+  }
 
-    // Cardboard wall thickness edge right at splitX!
-    ctx.fillStyle = '#DDD3BE';
-    ctx.fillRect(splitX - 5, 0, 10, H);
+  // 2) WALL3D — reference-accurate DOUBLE-DOOR + ODOMETER YEAR WALL
+  //    (jensen-story 3.7s / 21.85s / 40.45s): the scene swings open like a door
+  //    → behind it a cream year wall whose digits ROLL odometer-style → the year
+  //    wall opens as double doors revealing the next scene.
+  //    opts.years = [fromYear, toYear] · opts.hinge = 'left' | 'right'
+  //    Without years it is a single clean door-open onto the next scene.
+  function transition3DWallTurn(ctx, canvasA, canvasB, rawP, opts = {}) {
+    const p = Math.max(0, Math.min(1, rawP));
+    const years = opts.years || null;
+    const hingeLeft = (opts.hinge || 'right') === 'left';
 
-    // Right incoming wall (Scene B hinging into view from right)
-    const rightW = W - splitX;
-    if (rightW > 2) {
-      for (let i = 0; i < strips; i++) {
-        const u0 = i / strips;
-        const u1 = (i + 1) / strips;
-        const sx = u0 * W;
-        const sw = W / strips + 1;
-        const dx0 = splitX + u0 * rightW;
-        const dx1 = splitX + u1 * rightW;
-        const depth = Math.sin(angleB) * (1 - u0) * 0.16;
-        const dh = H * (1 - depth);
-        const dy = (H - dh) / 2;
-        ctx.drawImage(canvasB, sx, 0, sw, H, dx0, dy, dx1 - dx0 + 1, dh);
+    const drawDoorStage = (q) => {
+      const openW = W * (1 - q);
+      const hingeX = hingeLeft ? 0 : W;
+      ctx.drawImage(years ? getYearWallCanvas(years[0]) : canvasB, 0, 0);
+      if (openW > 2) {
+        ctx.save();
+        ctx.translate(hingeX, 0);
+        if (!hingeLeft) ctx.scale(-1, 1);
+        ctx.scale(1 - q, 1);
+        ctx.drawImage(canvasA, 0, 0, W, H, 0, 0, W, H);
+        ctx.fillStyle = `rgba(18, 12, 8, ${0.14 + 0.46 * Math.sin(q * Math.PI / 2)})`;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#D9CFB8';
+        ctx.fillRect(W * (1 - q) - 4, 0, 8, H);
+        ctx.restore();
+        const sg = ctx.createLinearGradient(hingeX, 0, hingeX + (hingeLeft ? 130 : -130), 0);
+        sg.addColorStop(0, `rgba(16, 11, 7, ${0.14 + 0.44 * Math.sin(q * Math.PI / 2)})`);
+        sg.addColorStop(1, 'rgba(16, 11, 7, 0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(hingeLeft ? 0 : W - 130, 0, 130, H);
       }
-      ctx.fillStyle = `rgba(10, 7, 5, ${(1 - p) * 0.48})`;
-      ctx.fillRect(splitX, 0, rightW, H);
+    };
+
+    const drawOdometer = (q) => {
+      ctx.drawImage(getYearWallCanvas(years[0]), 0, 0);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W * 0.5 - 265, H * 0.46 - 108, 530, 216);
+      ctx.clip();
+      const y0 = H * 0.46 - q * 196;
+      const y1 = H * 0.46 + 196 - q * 196;
+      ctx.fillStyle = '#C8352B';
+      ctx.font = '150px "Anton", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(years[0]), W / 2, y0);
+      ctx.fillText(String(years[1]), W / 2, y1);
+      ctx.fillStyle = `rgba(200, 53, 43, ${0.26 * Math.sin(q * Math.PI)})`;
+      ctx.fillRect(W * 0.5 - 245, H * 0.46 - 108, 490, 216);
+      ctx.restore();
+      const g = ctx.createLinearGradient(0, H * 0.46 - 108, 0, H * 0.46 + 108);
+      g.addColorStop(0, 'rgba(96, 82, 60, 0.22)');
+      g.addColorStop(0.5, 'rgba(96, 82, 60, 0)');
+      g.addColorStop(1, 'rgba(96, 82, 60, 0.22)');
+      ctx.fillStyle = g;
+      ctx.fillRect(W * 0.5 - 265, H * 0.46 - 108, 530, 216);
+    };
+
+    const drawWallDoors = (q) => {
+      ctx.drawImage(canvasB, 0, 0);
+      const lw = (W * 0.5) * (1 - q);
+      if (lw > 2) {
+        const shade = 0.10 + 0.40 * Math.sin(q * Math.PI / 2);
+        // left door panel (hinge at screen left)
+        ctx.save();
+        ctx.scale(lw / (W * 0.5), 1);
+        ctx.drawImage(getYearWallCanvas(years[1]), 0, 0, W * 0.5, H, 0, 0, W * 0.5, H);
+        ctx.fillStyle = `rgba(18, 12, 8, ${shade})`;
+        ctx.fillRect(0, 0, W * 0.5, H);
+        ctx.restore();
+        // right door panel (hinge at screen right)
+        ctx.save();
+        ctx.translate(W, 0);
+        ctx.scale(-lw / (W * 0.5), 1);
+        ctx.drawImage(getYearWallCanvas(years[1]), W * 0.5, 0, W * 0.5, H, 0, 0, W * 0.5, H);
+        ctx.fillStyle = `rgba(18, 12, 8, ${shade})`;
+        ctx.fillRect(0, 0, W * 0.5, H);
+        ctx.restore();
+        ctx.fillStyle = `rgba(240, 232, 214, ${0.8 * Math.sin(q * Math.PI)})`;
+        ctx.fillRect(W / 2 - 3, 0, 6, H);
+      }
+    };
+
+    if (!years) {
+      drawDoorStage(easeInOutCubic(Math.min(1, p / 0.6)));
+      return;
+    }
+    if (p < 0.32) {
+      drawDoorStage(easeInOutCubic(p / 0.32));
+    } else if (p < 0.66) {
+      drawOdometer(easeInOutCubic((p - 0.34) / 0.32));
+    } else {
+      drawWallDoors(easeInOutCubic((p - 0.66) / 0.34));
     }
   }
 
@@ -1403,30 +1522,77 @@
   }
 
   // 5) Red & White Paper-Cloud Explosion Burst Transition (exact match to jensen-story 28.3s!)
-  function transitionSmokeBurst(ctx, canvasA, canvasB, rawP) {
+  // Color helper for tint arrays
+  function hexToRgb(hex) {
+    let c = hex.replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    const n = parseInt(c, 16);
+    return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+  }
+  function easeOutCubic(x) {
+    return 1 - Math.pow(1 - x, 3);
+  }
+
+  // 5) SMOKE BURST — reference-accurate (28.3s / 36.6s): 50+ LARGE soft paper
+  //    circles blast from center in the NEXT scene's palette (opts.tint), flood
+  //    the screen at the cover peak, then thin out in place revealing the new
+  //    scene beneath. Confetti bits ride the blast.
+  function transitionSmokeBurst(ctx, canvasA, canvasB, rawP, opts = {}) {
     const p = Math.max(0, Math.min(1, rawP));
-    ctx.drawImage(p < 0.5 ? canvasA : canvasB, 0, 0);
+    const tint = opts.tint || ['#F4EFE4', '#E04E38', '#F2A83A'];
+
+    if (p < 0.52) {
+      const q = p / 0.52;
+      const s = 1 + q * 0.05;
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(s, s);
+      ctx.translate(-W / 2, -H / 2);
+      ctx.drawImage(canvasA, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.drawImage(canvasB, 0, 0);
+    }
 
     const rng = mulberry32(20080928);
-    const intensity = Math.sin(p * Math.PI); // peaks at p=0.5!
     ctx.save();
-    for (let i = 0; i < 68; i++) {
-      const cx = W * 0.5 + (rng() - 0.5) * W * 1.25;
-      const cy = H * 0.5 + (rng() - 0.5) * H * 1.15;
-      const maxR = 45 + rng() * 95;
-      const driftY = -p * (50 + rng() * 110);
-      const r = maxR * Math.pow(intensity, 0.65);
-      if (r < 2) continue;
-      const pick = rng();
-      ctx.fillStyle =
-        pick < 0.45
-          ? `rgba(244, 239, 228, ${0.88 * intensity})`
-          : pick < 0.78
-          ? `rgba(224, 78, 56, ${0.84 * intensity})`
-          : `rgba(242, 168, 58, ${0.82 * intensity})`;
+    for (let i = 0; i < 56; i++) {
+      const ang = rng() * Math.PI * 2;
+      const dist = (0.12 + rng() * 0.95) * W * 0.62;
+      const maxR = 52 + rng() * 95;
+      const cx = W * 0.5 + Math.cos(ang) * dist * easeOutCubic(p);
+      const cy = H * 0.5 + Math.sin(ang) * dist * easeOutCubic(p) - p * 30;
+      const grow = Math.min(1, p / 0.42);
+      const r = maxR * (0.14 + 0.86 * grow);
+      const aIn = Math.min(1, p / 0.09);
+      const aOut = p < 0.55 ? 1 : Math.max(0, 1 - (p - 0.55) / 0.4);
+      const alpha = aIn * aOut;
+      if (alpha <= 0.02 || r < 3) continue;
+      const rgb = hexToRgb(tint[i % tint.length]);
+      const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      g.addColorStop(0, `rgba(${rgb}, ${0.95 * alpha})`);
+      g.addColorStop(0.72, `rgba(${rgb}, ${0.82 * alpha})`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(cx, cy + driftY, r, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
+    }
+    const wash = Math.sin(Math.min(1, p / 0.52) * Math.PI) * 0.22;
+    ctx.fillStyle = `rgba(250, 244, 228, ${wash})`;
+    ctx.fillRect(0, 0, W, H);
+    const rng2 = mulberry32(777);
+    for (let i = 0; i < 16; i++) {
+      const ang = rng2() * Math.PI * 2;
+      const dist = (0.2 + rng2() * 0.9) * W * 0.6 * easeOutCubic(p);
+      const bx = W * 0.5 + Math.cos(ang) * dist;
+      const by = H * 0.5 + Math.sin(ang) * dist;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(p * (rng2() - 0.5) * 9);
+      ctx.fillStyle = `rgba(${hexToRgb(tint[i % tint.length])}, ${0.85 * Math.max(0, 1 - p)})`;
+      ctx.fillRect(-7, -5, 14, 10);
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -1507,479 +1673,160 @@
     ctx.restore();
   }
 
-  // The reverse side of a sheet of paper (bleed-through print + soft creases)
-  function drawPaperBack(ctx, x, y, w, h, seed = 12) {
-    const rng = mulberry32(seed);
+  // 3) WHIP PAN — reference-accurate (8.9s): the whole frame slides out fast
+  //    with heavy motion blur while the next scene slides in from the right;
+  //    tiny settle bounce at the end. Captions stay pinned (drawn after).
+  function transitionWhipPan(ctx, canvasA, canvasB, rawP) {
+    const p = Math.max(0, Math.min(1, rawP));
+    const q = easeInOutCubic(p);
+    const bounce = p > 0.86 ? -Math.sin(((p - 0.86) / 0.14) * Math.PI) * 16 : 0;
+    const xa = -q * 1.12 * W;
+    const xb = (1 - q) * 1.12 * W + bounce;
+    const blur = 2 + Math.sin(p * Math.PI) * 7.5;
+
     ctx.save();
-    ctx.fillStyle = '#EFE7D2';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = 'rgba(120, 108, 88, 0.15)';
-    ctx.lineWidth = Math.max(2, w * 0.006);
+    ctx.fillStyle = '#14100C';
+    ctx.fillRect(0, 0, W, H);
+    ctx.filter = `blur(${(blur * 0.85).toFixed(1)}px)`;
+    ctx.drawImage(canvasA, xa, 0);
+    ctx.filter = `blur(${blur.toFixed(1)}px)`;
+    ctx.drawImage(canvasB, xb, 0);
+    ctx.filter = 'none';
+    const sa = Math.sin(p * Math.PI);
     for (let i = 0; i < 9; i++) {
-      const ly = y + (i + 0.55) * (h / 9) + rng() * 6;
-      ctx.beginPath();
-      ctx.moveTo(x + w * 0.05 + rng() * w * 0.06, ly);
-      ctx.lineTo(x + w * (0.55 + rng() * 0.38), ly);
-      ctx.stroke();
+      const yy = (i / 9) * H + ((i * 97) % 60);
+      ctx.fillStyle = `rgba(244, 238, 222, ${0.10 * sa})`;
+      ctx.fillRect(0, yy, W, 2 + (i % 3));
     }
-    ctx.strokeStyle = 'rgba(92, 78, 58, 0.13)';
-    ctx.lineWidth = 1.5;
+    ctx.restore();
+  }
+
+  // Cached paper vehicle bodies for the vehicle wipe
+  const vehicleCache = new Map();
+  function getBusCanvas(vw, vh) {
+    const key = `bus${vw}x${vh}`;
+    let c = vehicleCache.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = vw;
+    c.height = vh;
+    const b = c.getContext('2d');
+    b.fillStyle = '#3E6FB8';
+    b.strokeStyle = 'rgba(24, 34, 52, 0.6)';
+    b.lineWidth = 5;
+    b.beginPath();
+    b.roundRect(6, vh * 0.10, vw - 12, vh * 0.62, 42);
+    b.fill();
+    b.stroke();
+    b.fillStyle = '#F2C51C';
+    b.beginPath();
+    b.roundRect(vw * 0.10, vh * 0.02, vw * 0.62, vh * 0.14, 24);
+    b.fill();
+    b.fillStyle = '#E8EEF2';
     for (let i = 0; i < 5; i++) {
-      const cx0 = x + rng() * w;
-      const cy0 = y + rng() * h;
-      ctx.beginPath();
-      ctx.moveTo(cx0, cy0);
-      ctx.lineTo(cx0 + (rng() - 0.5) * w * 0.4, cy0 + (rng() - 0.5) * h * 0.3);
-      ctx.stroke();
+      b.beginPath();
+      b.roundRect(vw * (0.09 + i * 0.155), vh * 0.20, vw * 0.12, vh * 0.24, 14);
+      b.fill();
     }
-    // edge darkening so the sheet reads physical
-    const g = ctx.createLinearGradient(x, y, x + w, y);
-    g.addColorStop(0, 'rgba(80, 66, 48, 0.10)');
-    g.addColorStop(0.5, 'rgba(80, 66, 48, 0)');
-    g.addColorStop(1, 'rgba(80, 66, 48, 0.12)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x, y, w, h);
-    ctx.restore();
+    b.fillStyle = '#2C4E86';
+    b.beginPath();
+    b.roundRect(vw * 0.86, vh * 0.20, vw * 0.09, vh * 0.44, 10);
+    b.fill();
+    for (const wx of [vw * 0.20, vw * 0.78]) {
+      b.fillStyle = '#1A1A1E';
+      b.beginPath(); b.arc(wx, vh * 0.80, vh * 0.14, 0, Math.PI * 2); b.fill();
+      b.fillStyle = '#8B8F98';
+      b.beginPath(); b.arc(wx, vh * 0.80, vh * 0.055, 0, Math.PI * 2); b.fill();
+    }
+    vehicleCache.set(key, c);
+    return c;
+  }
+  function getCarCanvas(vw, vh) {
+    const key = `car${vw}x${vh}`;
+    let c = vehicleCache.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = vw;
+    c.height = vh;
+    const b = c.getContext('2d');
+    b.fillStyle = '#A8322E';
+    b.strokeStyle = 'rgba(40, 18, 16, 0.6)';
+    b.lineWidth = 5;
+    b.beginPath();
+    b.moveTo(vw * 0.03, vh * 0.80);
+    b.lineTo(vw * 0.10, vh * 0.38);
+    b.quadraticCurveTo(vw * 0.14, vh * 0.18, vw * 0.34, vh * 0.16);
+    b.lineTo(vw * 0.46, vh * 0.16);
+    b.quadraticCurveTo(vw * 0.60, vh * 0.15, vw * 0.70, vh * 0.38);
+    b.lineTo(vw * 0.97, vh * 0.50);
+    b.quadraticCurveTo(vw * 1.0, vh * 0.62, vw * 0.97, vh * 0.80);
+    b.closePath();
+    b.fill();
+    b.stroke();
+    b.fillStyle = '#D8E6EE';
+    b.beginPath();
+    b.roundRect(vw * 0.36, vh * 0.22, vw * 0.30, vh * 0.22, 14);
+    b.fill();
+    for (const wx of [vw * 0.24, vw * 0.78]) {
+      b.fillStyle = '#15151A';
+      b.beginPath(); b.arc(wx, vh * 0.82, vh * 0.20, 0, Math.PI * 2); b.fill();
+      b.fillStyle = '#9AA0A8';
+      b.beginPath(); b.arc(wx, vh * 0.82, vh * 0.08, 0, Math.PI * 2); b.fill();
+    }
+    vehicleCache.set(key, c);
+    return c;
   }
 
-  // Crease overlay that sells the "crumpling sheet" look
-  function drawCreaseOverlay(ctx, x, y, w, h, seed, intensity = 1) {
-    const rng = mulberry32(seed);
+  // 4) VEHICLE WIPE — reference-accurate (5.6s bus / 24.4s car): a BIG blurred
+  //    paper vehicle crosses L→R like a squeegee — the new scene is revealed
+  //    BEHIND it (to its left), the old scene lingers to its right until the
+  //    vehicle exits. opts.variant = 'bus' | 'car'
+  function transitionVehicleWipe(ctx, canvasA, canvasB, rawP, opts = {}) {
+    const p = Math.max(0, Math.min(1, rawP));
+    const variant = opts.variant || 'bus';
+    const q = (p - 0.10) / 0.80;
+
+    if (q <= 0) {
+      ctx.drawImage(canvasA, 0, 0);
+      return;
+    }
+    ctx.drawImage(canvasB, 0, 0);
+    if (q >= 1) return;
+
+    const vh = variant === 'bus' ? 470 : 340;
+    const vw = variant === 'bus' ? 980 : 880;
+    const vy = 880 - vh + 30;
+    const vx = -vw + q * (W + vw + 140);
+
+    // old scene remains visible to the RIGHT of the vehicle
+    const rightX = vx + vw;
+    if (rightX < W) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rightX, 0, W - rightX, H);
+      ctx.clip();
+      ctx.drawImage(canvasA, 0, 0);
+      ctx.restore();
+    }
+
+    const body = variant === 'bus' ? getBusCanvas(vw, vh) : getCarCanvas(vw, vh);
     ctx.save();
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 9; i++) {
-      const isLight = i % 2 === 0;
-      ctx.strokeStyle = isLight
-        ? `rgba(255, 250, 236, ${0.34 * intensity})`
-        : `rgba(58, 46, 34, ${0.30 * intensity})`;
-      ctx.lineWidth = isLight ? 1.6 + rng() * 1.6 : 2.4 + rng() * 2.6;
-      let px = x + rng() * w;
-      let py = y + rng() * h;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      const segs = 3 + Math.floor(rng() * 3);
-      for (let s = 0; s < segs; s++) {
-        px += (rng() - 0.5) * w * 0.42;
-        py += (rng() - 0.5) * h * 0.30;
-        ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-    }
-    // corner crush shading
-    const g = ctx.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.18, x + w / 2, y + h / 2, Math.max(w, h) * 0.62);
-    g.addColorStop(0, 'rgba(40, 30, 20, 0)');
-    g.addColorStop(1, `rgba(40, 30, 20, ${0.34 * intensity})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(x, y, w, h);
-    ctx.restore();
-  }
-
-  // ============================================================================
-  // SIGNATURE TRANSITIONS — SERIES 2 (paper-physics scene switches)
-  // All share signature: (mainCtx, bufA, bufB, rawP) — A outgoing, B incoming.
-  // ============================================================================
-
-  // 1) ACCORDION FOLD — screen splits into zigzag paper columns that fold away
-  //    one-by-one (alternating hinge direction), revealing the next scene.
-  function transitionAccordionFold(mainCtx, bufA, bufB, rawP) {
-    const p = Math.max(0, Math.min(1, rawP));
-    mainCtx.drawImage(bufB, 0, 0);
-    const N = 6;
-    const colW = W / N;
-    for (let i = 0; i < N; i++) {
-      const start = i * 0.085;
-      const lp = Math.max(0, Math.min(1, (p - start) / 0.58));
-      if (lp >= 1) continue;
-      const hingeLeft = i % 2 === 0;
-      const ang = lp * Math.PI / 2;
-      const sc = Math.cos(ang);
-      const shade = Math.sin(ang);
-      const hingeX = hingeLeft ? i * colW : (i + 1) * colW;
-      // cast shadow on the revealed scene, on the side the flap folds toward
-      if (shade > 0.02) {
-        const sg = mainCtx.createLinearGradient(hingeX, 0, hingeX + (hingeLeft ? 34 : -34), 0);
-        sg.addColorStop(0, `rgba(16, 11, 7, ${0.30 * shade})`);
-        sg.addColorStop(1, 'rgba(16, 11, 7, 0)');
-        mainCtx.fillStyle = sg;
-        mainCtx.fillRect(hingeLeft ? hingeX - 34 : hingeX, 0, 34, H);
-      }
-      if (sc > 0.006) {
-        mainCtx.save();
-        mainCtx.translate(hingeX, 0);
-        if (!hingeLeft) mainCtx.scale(-1, 1);
-        mainCtx.scale(sc, 1);
-        mainCtx.drawImage(bufA, i * colW, 0, colW, H, 0, 0, colW, H);
-        // turning-paper darkening
-        mainCtx.fillStyle = `rgba(22, 15, 9, ${0.34 * shade})`;
-        mainCtx.fillRect(0, 0, colW, H);
-        // bright fold-edge flash near the hinge mid-fold
-        mainCtx.fillStyle = `rgba(255, 248, 232, ${0.5 * Math.sin(lp * Math.PI)})`;
-        mainCtx.fillRect(0, 0, 2.5, H);
-        mainCtx.restore();
-      }
-    }
-  }
-
-  // 2) PAGE TURN — the scene is a book page: it lifts, turns around the spine
-  //    (with a two-strip curl), shows its paper back, and drifts off-screen left.
-  function transitionPageTurn(mainCtx, bufA, bufB, rawP) {
-    const p = Math.max(0, Math.min(1, rawP));
-    const spineX = W * 0.5;
-    const pageW = W - spineX;
-    if (p < 0.5) {
-      mainCtx.drawImage(bufA, 0, 0);
-      const q = p / 0.5;
-      const ang = q * Math.PI / 2;
-      // spine shadow on the sheet below the lifting page
-      const sg = mainCtx.createLinearGradient(spineX, 0, spineX + 90, 0);
-      sg.addColorStop(0, `rgba(18, 12, 8, ${0.30 * Math.sin(ang)})`);
-      sg.addColorStop(1, 'rgba(18, 12, 8, 0)');
-      mainCtx.fillStyle = sg;
-      mainCtx.fillRect(spineX, 0, 90, H);
-      // flipping page in two sub-strips (curl illusion)
-      const subW = pageW / 2;
-      for (let s = 0; s < 2; s++) {
-        const a2 = Math.max(0.01, ang - s * 0.11);
-        const sc = Math.cos(a2);
-        if (sc <= 0.01) continue;
-        const sx = spineX + s * subW;
-        mainCtx.save();
-        mainCtx.translate(sx, 0);
-        mainCtx.scale(sc, 1);
-        mainCtx.drawImage(bufA, sx, 0, subW, H, 0, 0, subW, H);
-        mainCtx.fillStyle = `rgba(24, 16, 10, ${0.30 * Math.sin(a2)})`;
-        mainCtx.fillRect(0, 0, subW, H);
-        mainCtx.restore();
-      }
-    } else {
-      mainCtx.drawImage(bufB, 0, 0);
-      const q = (p - 0.5) / 0.5;
-      const exitP = Math.max(0, Math.min(1, (p - 0.58) / 0.42));
-      const offX = -Math.pow(exitP, 1.55) * (spineX + 220);
-      // shadow under the drifting page
-      const shA = 0.26 * (1 - q);
-      const shg = mainCtx.createLinearGradient(spineX - 60, 0, spineX + 40, 0);
-      shg.addColorStop(0, 'rgba(18, 12, 8, 0)');
-      shg.addColorStop(1, `rgba(18, 12, 8, ${shA})`);
-      mainCtx.fillStyle = shg;
-      mainCtx.fillRect(spineX - 60, 0, 100, H);
-      const f = Math.max(0.02, q);
-      mainCtx.save();
-      mainCtx.translate(spineX + offX, 0);
-      mainCtx.scale(-f, 1);
-      drawPaperBack(mainCtx, 0, 0, pageW, H, 91);
-      mainCtx.restore();
-      // a few loose paper bits flutter off with the page
-      const rng = mulberry32(515);
-      for (let i = 0; i < 7; i++) {
-        const bx = spineX - rng() * 300 - q * 380;
-        const by = rng() * H + Math.sin(q * 9 + i) * 40;
-        if (bx < -30) continue;
-        mainCtx.save();
-        mainCtx.translate(bx, by);
-        mainCtx.rotate(q * (rng() - 0.5) * 5);
-        mainCtx.fillStyle = `rgba(238, 229, 208, ${0.85 * (1 - q * 0.4)})`;
-        mainCtx.fillRect(-7, -5, 14, 10);
-        mainCtx.restore();
-      }
-    }
-  }
-
-  // 3) CRUMPLE & TOSS — the old scene crumples into a paper ball (creases grow,
-  //    edges round off) and is tossed off-screen, leaving the new scene behind.
-  function transitionCrumpleToss(mainCtx, bufA, bufB, rawP) {
-    const p = Math.max(0, Math.min(1, rawP));
-    mainCtx.drawImage(bufB, 0, 0);
-    const SHRINK = 0.40;
-    const s1 = Math.max(0, Math.min(1, p / SHRINK));
-    const scale = 1 - 0.60 * s1;
-    const cx = W * 0.5 + 70 * s1;
-    let cy = H * 0.42;
-    let rot = Math.sin(s1 * Math.PI * 2) * 0.08;
-    let gone = false;
-    if (p >= SHRINK) {
-      const s2 = Math.max(0, Math.min(1, (p - SHRINK) / 0.33));
-      cy = H * 0.42 + s2 * s2 * (H * 0.85);
-      rot += s2 * 2.6;
-      gone = s2 >= 1;
-    }
-    if (!gone) {
-      const w = W * scale;
-      const h = H * scale;
-      mainCtx.save();
-      mainCtx.translate(cx, cy);
-      mainCtx.rotate(rot);
-      // crumple rounding: corners round off as the sheet crushes
-      const cr = Math.min(w, h) * 0.5 * s1 * 0.72;
-      mainCtx.beginPath();
-      mainCtx.roundRect(-w / 2, -h / 2, w, h, cr);
-      mainCtx.clip();
-      mainCtx.drawImage(bufA, -w / 2, -h / 2, w, h);
-      drawCreaseOverlay(mainCtx, -w / 2, -h / 2, w, h, 4242, 0.35 + 0.65 * s1);
-      // jagged torn outline
-      mainCtx.restore();
-      const rng = mulberry32(808);
-      mainCtx.save();
-      mainCtx.translate(cx, cy);
-      mainCtx.rotate(rot);
-      mainCtx.strokeStyle = `rgba(244, 238, 222, ${0.5 + 0.4 * s1})`;
-      mainCtx.lineWidth = 3;
-      mainCtx.beginPath();
-      const steps = 14;
-      for (let i = 0; i <= steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        const rr = (Math.min(w, h) / 2) * (0.92 + rng() * 0.16) * (1 + 0.18 * s1);
-        const ox = Math.cos(a) * rr * (w >= h ? 1.12 : 0.9);
-        const oy = Math.sin(a) * rr * (w >= h ? 0.9 : 1.12);
-        if (i === 0) mainCtx.moveTo(ox, oy); else mainCtx.lineTo(ox, oy);
-      }
-      mainCtx.stroke();
-      mainCtx.restore();
-    }
-    // leftover paper scraps flutter down after the toss
-    if (p > 0.5) {
-      const rng = mulberry32(919);
-      const q = (p - 0.5) / 0.5;
-      for (let i = 0; i < 12; i++) {
-        const bx = 300 + rng() * 260 + Math.sin(q * 7 + i * 1.7) * 30;
-        const by = cy + q * (rng() * 500 + 120);
-        const ba = (1 - q) * 0.9;
-        if (ba <= 0.03) continue;
-        mainCtx.save();
-        mainCtx.translate(bx, by);
-        mainCtx.rotate(q * (rng() - 0.5) * 6 + i);
-        mainCtx.fillStyle = `rgba(240, 233, 214, ${ba})`;
-        mainCtx.fillRect(-6, -4, 12, 8);
-        mainCtx.restore();
-      }
-    }
-  }
-
-  // 4) FOLD TO PAPER PLANE — the scene folds in half (down), folds again
-  //    (sideways) into a quarter sheet, gets pressed small, detaches, becomes a
-  //    paper plane and swoops off top-right leaving the new scene behind.
-  function transitionFoldToPlane(mainCtx, bufA, bufB, rawP) {
-    const p = Math.max(0, Math.min(1, rawP));
-    const F1 = 0.18, F2 = 0.32, PRESS = 0.46;
-    const halfH = H / 2;
-    const halfW = W / 2;
-
-    // landed-flap composite: bottom half = top half of A folded down (v-flip)
-    const drawFlap1 = () => {
-      mainCtx.save();
-      mainCtx.translate(0, H);
-      mainCtx.scale(1, -1);
-      mainCtx.drawImage(bufA, 0, 0, W, halfH, 0, 0, W, halfH);
-      mainCtx.fillStyle = 'rgba(30, 22, 14, 0.18)';
-      mainCtx.fillRect(0, 0, W, halfH);
-      mainCtx.restore();
-      // fold seam shadow + bright crease flash
-      const g = mainCtx.createLinearGradient(0, halfH - 26, 0, halfH + 26);
-      g.addColorStop(0, 'rgba(20, 14, 8, 0.22)');
-      g.addColorStop(0.5, 'rgba(20, 14, 8, 0.40)');
-      g.addColorStop(1, 'rgba(20, 14, 8, 0.16)');
-      mainCtx.fillStyle = g;
-      mainCtx.fillRect(0, halfH - 26, W, 52);
-    };
-    // landed-flap composite after fold 2: bottom-right quadrant, double-flipped
-    const drawFlap2 = () => {
-      mainCtx.save();
-      mainCtx.translate(W, H);
-      mainCtx.scale(-1, -1);
-      mainCtx.drawImage(bufA, 0, 0, halfW, halfH, 0, 0, halfW, halfH);
-      mainCtx.fillStyle = 'rgba(30, 22, 14, 0.16)';
-      mainCtx.fillRect(0, 0, halfW, halfH);
-      mainCtx.restore();
-      const g = mainCtx.createLinearGradient(halfW - 26, 0, halfW + 26, 0);
-      g.addColorStop(0, 'rgba(20, 14, 8, 0.18)');
-      g.addColorStop(0.5, 'rgba(20, 14, 8, 0.40)');
-      g.addColorStop(1, 'rgba(20, 14, 8, 0.12)');
-      mainCtx.fillStyle = g;
-      mainCtx.fillRect(halfW - 26, halfH, 52, halfH);
-    };
-    // pressed mini sheet = quadrant content with custom transform
-    const drawMiniSheet = (px, py, sc, rot) => {
-      mainCtx.save();
-      mainCtx.translate(px, py);
-      mainCtx.rotate(rot);
-      mainCtx.scale(sc, sc);
-      mainCtx.translate(-halfW - halfW / 2, -halfH - halfH / 2);
-      mainCtx.translate(W, H);
-      mainCtx.scale(-1, -1);
-      mainCtx.drawImage(bufA, 0, 0, halfW, halfH, 0, 0, halfW, halfH);
-      mainCtx.fillStyle = 'rgba(30, 22, 14, 0.18)';
-      mainCtx.fillRect(0, 0, halfW, halfH);
-      // fold creases on the mini sheet
-      mainCtx.strokeStyle = 'rgba(70, 55, 38, 0.45)';
-      mainCtx.lineWidth = 2;
-      mainCtx.beginPath();
-      mainCtx.moveTo(0, halfH / 2); mainCtx.lineTo(halfW, halfH / 2);
-      mainCtx.moveTo(halfW / 2, 0); mainCtx.lineTo(halfW / 2, halfH);
-      mainCtx.stroke();
-      mainCtx.restore();
-    };
-
-    mainCtx.drawImage(bufB, 0, 0);
-
-    if (p < F1) {
-      // top half of A lifts & folds down around the horizontal midline
-      mainCtx.drawImage(bufA, 0, halfH, W, halfH, 0, halfH, W, halfH); // static bottom
-      const q = p / F1;
-      const sc = Math.cos(q * Math.PI / 2);
-      if (sc > 0.01) {
-        mainCtx.save();
-        mainCtx.translate(0, halfH);
-        mainCtx.scale(1, sc);
-        mainCtx.drawImage(bufA, 0, 0, W, halfH, 0, -halfH, W, halfH);
-        mainCtx.fillStyle = `rgba(24, 16, 10, ${0.3 * Math.sin(q * Math.PI / 2)})`;
-        mainCtx.fillRect(0, -halfH, W, halfH);
-        mainCtx.restore();
-        // bright crease flash at the hinge
-        mainCtx.fillStyle = `rgba(255, 248, 232, ${0.55 * Math.sin(q * Math.PI)})`;
-        mainCtx.fillRect(0, halfH - 1.5, W, 3);
-      }
-    } else if (p < F2) {
-      drawFlap1();
-      const q = (p - F1) / (F2 - F1);
-      const sc = Math.cos(q * Math.PI / 2);
-      if (sc > 0.01) {
-        mainCtx.save();
-        mainCtx.translate(halfW, halfH);
-        mainCtx.scale(sc, 1);
-        mainCtx.drawImage(bufA, 0, halfH, halfW, halfH, 0, 0, halfW, halfH);
-        mainCtx.fillStyle = `rgba(24, 16, 10, ${0.3 * Math.sin(q * Math.PI / 2)})`;
-        mainCtx.fillRect(0, 0, halfW, halfH);
-        mainCtx.restore();
-        mainCtx.fillStyle = `rgba(255, 248, 232, ${0.55 * Math.sin(q * Math.PI)})`;
-        mainCtx.fillRect(halfW - 1.5, halfH, 3, halfH);
-      }
-    } else if (p < PRESS) {
-      drawFlap2();
-      // quadrant begins pressing down into a mini sheet (shrink + drift to center)
-      const q = (p - F2) / (PRESS - F2);
-      const px = halfW + halfW / 2 - q * 110;
-      const py = halfH + halfH / 2 - q * 260;
-      const sc = 1 - 0.45 * q;
-      drawMiniSheet(px, py, sc, -0.1 - 0.35 * q);
-    } else {
-      // flight: pressed sheet swaps to a paper plane and swoops off top-right
-      const q = (p - PRESS) / (1 - PRESS);
-      if (q < 0.10) {
-        // hand-off: mini sheet continues drifting along the flight start
-        drawMiniSheet(430 + q * 40, 700 - q * 60, 0.55 - q, -0.45 - q * 2);
-      } else {
-        const fq = (q - 0.10) / 0.90;
-        const flight = (tq) => [400 + Math.pow(tq, 1.7) * 760, 660 - Math.pow(tq, 1.7) * 820];
-        const [px, py] = flight(fq);
-        const rot = -0.45 - fq * 0.6 + Math.sin(fq * 9) * 0.05;
-        const sc = 1.05 - fq * 0.55;
-        // swoosh trail along the flight path
-        mainCtx.save();
-        mainCtx.strokeStyle = `rgba(240, 234, 216, ${0.5 * (1 - fq * 0.55)})`;
-        mainCtx.lineWidth = 3;
-        mainCtx.setLineDash([10, 13]);
-        mainCtx.beginPath();
-        for (let s = 0; s <= 10; s++) {
-          const tq = Math.max(0, fq - 0.14 - s * 0.012);
-          const [tx, ty] = flight(tq);
-          if (s === 0) mainCtx.moveTo(tx, ty); else mainCtx.lineTo(tx, ty);
-        }
-        mainCtx.stroke();
-        mainCtx.restore();
-        // trailing paper bits
-        const rng = mulberry32(1337);
-        for (let i = 0; i < 6; i++) {
-          const tq = Math.max(0, fq - 0.05 * (1 + rng() * 2));
-          const [tx, ty] = flight(tq);
-          mainCtx.save();
-          mainCtx.translate(tx + (rng() - 0.5) * 50, ty + (rng() - 0.5) * 50);
-          mainCtx.rotate(fq * 7 + i);
-          mainCtx.fillStyle = `rgba(240, 234, 216, ${0.7 * (1 - fq)})`;
-          mainCtx.fillRect(-5, -4, 10, 8);
-          mainCtx.restore();
-        }
-        // the plane (nose pointing right-up)
-        mainCtx.save();
-        mainCtx.translate(px, py);
-        mainCtx.rotate(rot);
-        mainCtx.scale(sc * 1.35, sc * 1.35);
-        // under wing
-        mainCtx.fillStyle = '#CFC3A6';
-        mainCtx.strokeStyle = 'rgba(60, 48, 34, 0.55)';
-        mainCtx.lineWidth = 2.2;
-        mainCtx.beginPath();
-        mainCtx.moveTo(52, 2); mainCtx.lineTo(-46, 34); mainCtx.lineTo(8, 16);
-        mainCtx.closePath(); mainCtx.fill(); mainCtx.stroke();
-        // top wing
-        mainCtx.fillStyle = '#F2EAD6';
-        mainCtx.beginPath();
-        mainCtx.moveTo(52, 2); mainCtx.lineTo(-58, -6); mainCtx.lineTo(6, 8);
-        mainCtx.closePath(); mainCtx.fill(); mainCtx.stroke();
-        // body fold
-        mainCtx.fillStyle = '#E4DAC0';
-        mainCtx.beginPath();
-        mainCtx.moveTo(52, 2); mainCtx.lineTo(-30, 6); mainCtx.lineTo(4, 12);
-        mainCtx.closePath(); mainCtx.fill(); mainCtx.stroke();
-        // center crease
-        mainCtx.strokeStyle = 'rgba(90, 74, 54, 0.5)';
-        mainCtx.lineWidth = 1.6;
-        mainCtx.beginPath();
-        mainCtx.moveTo(52, 2); mainCtx.lineTo(-58, -6);
-        mainCtx.stroke();
-        mainCtx.restore();
-      }
-    }
-  }
-
-  // 5) SHRED FALL — the scene is torn into vertical paper strips that rip free
-  //    and flutter/fall away with sway & spin like confetti.
-  function transitionShredFall(mainCtx, bufA, bufB, rawP) {
-    const p = Math.max(0, Math.min(1, rawP));
-    mainCtx.drawImage(bufB, 0, 0);
-    const N = 12;
-    const sw = W / N;
-    for (let i = 0; i < N; i++) {
-      const rng = mulberry32(777 + i * 13);
-      const delay = (i % 5) * 0.045 + rng() * 0.16;
-      const lp = Math.max(0, Math.min(1, (p - delay) / 0.56));
-      if (lp <= 0) {
-        mainCtx.drawImage(bufA, i * sw, 0, sw, H, i * sw, 0, sw, H);
-        // tear seam: pale torn edge flash before release
-        mainCtx.fillStyle = `rgba(245, 240, 226, ${0.5 * Math.sin(Math.min(1, p / delay > 0 ? 0 : p / 0.12) * Math.PI)})`;
-        mainCtx.fillRect(i * sw, 0, 1.8, H);
-        continue;
-      }
-      if (lp >= 1) continue;
-      const e = lp * lp;
-      const sway = (rng() - 0.5) * 52;
-      const rotA = (rng() > 0.5 ? 1 : -1) * (0.18 + rng() * 0.42) * lp;
-      mainCtx.save();
-      mainCtx.translate(i * sw + sw / 2 + sway * lp, H / 2 + e * (H + 200) + Math.sin(lp * 8 + i) * 5);
-      mainCtx.rotate(rotA);
-      mainCtx.drawImage(bufA, i * sw, 0, sw, H, -sw / 2, -H / 2, sw, H);
-      // torn white edges on both sides of the strip
-      mainCtx.fillStyle = 'rgba(245, 240, 226, 0.85)';
-      mainCtx.fillRect(-sw / 2 - 1.2, -H / 2, 2.2, H);
-      mainCtx.fillRect(sw / 2 - 1, -H / 2, 2.2, H);
-      // falling shading
-      mainCtx.fillStyle = `rgba(30, 22, 14, ${0.16 * lp})`;
-      mainCtx.fillRect(-sw / 2, -H / 2, sw, H);
-      mainCtx.restore();
-    }
-    // loose tiny scraps flutter between strips
-    const rng = mulberry32(2929);
+    ctx.filter = 'blur(5px)';
+    ctx.globalAlpha = 0.30;
+    ctx.drawImage(body, vx - 46, vy);
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(body, vx + 46, vy);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(body, vx, vy);
+    ctx.filter = 'none';
+    const rng = mulberry32(4747);
     for (let i = 0; i < 10; i++) {
-      const lp = Math.max(0, Math.min(1, (p - 0.12 - rng() * 0.2) / 0.5));
-      if (lp <= 0 || lp >= 1) continue;
-      const sx = rng() * W + Math.sin(lp * 6 + i) * 36;
-      const sy = lp * lp * (H + 100);
-      mainCtx.save();
-      mainCtx.translate(sx, sy);
-      mainCtx.rotate(lp * (rng() - 0.5) * 8 + i);
-      mainCtx.fillStyle = `rgba(242, 236, 219, ${0.85 * (1 - lp * 0.5)})`;
-      mainCtx.fillRect(-6, -4, 12, 8);
-      mainCtx.restore();
+      const sy = vy + rng() * vh;
+      const sx = vx - 30 - rng() * 220;
+      ctx.fillStyle = `rgba(240, 234, 220, ${0.14 + rng() * 0.14})`;
+      ctx.fillRect(sx, sy, 90 + rng() * 160, 3 + rng() * 3);
     }
+    ctx.restore();
   }
 
   window.PaperEngine = {
@@ -1998,17 +1845,13 @@
     drawRoomStage,
     drawLightCone,
     drawStars,
-    drawPaperBack,
     transitionPortalZoom,
     transition3DWallTurn,
     transitionSplitDoors,
     transitionTornWipe,
     transitionSmokeBurst,
-    transitionAccordionFold,
-    transitionPageTurn,
-    transitionCrumpleToss,
-    transitionFoldToPlane,
-    transitionShredFall,
+    transitionWhipPan,
+    transitionVehicleWipe,
     easeInOutCubic,
   };
 })();

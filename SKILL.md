@@ -192,29 +192,28 @@ Two arrays only:
      seam: true|false,   // vertical center paper seam (mono-tone wall scenes)
      trans: { type, dur } }
    ```
-   Transition vocabulary — pick deliberately, alternate types, avoid same type twice in a row.
-   **Match the transition to the story mood** (the agent chooses; each has a personality):
+   Transition vocabulary — **all reverse-engineered frame-by-frame from the reference reels**
+   (jensen-story cut timings 1.3s/3.7s/5.6s/8.9s/21.9s/24.4s/28.3s/36.6s/40.5s).
+   Pick deliberately, alternate types, avoid the same type twice in a row.
+   **Match the transition to the story mood** (the agent chooses):
 
-   | type | effect | good dur | use when |
+   | type | effect (exactly as the reference does it) | good dur | use when |
    |---|---|---|---|
-   | `portal` | zoom-through a window/screen (`rect` = hole coords) | 0.55 | entering a memory/world |
-   | `wall3d` | 3D perspective wall rotation | 0.48–0.55 | moving to a new place/era |
+   | `portal` | **3 phases**: window first *previews* the next scene inside it (inner zoom + warm pulse) → camera pushes through, window expands ~7× faster than the frame with a radial flash → brief landing settle | 0.9–1.0 | entering a memory/world |
+   | `wall3d` | **double-door + year wall** (`opts.years: ['2026','1983']`): scene swings open like a door → cream cardstock year-wall behind → year digits **ROLL odometer-style** vertically → the year-wall itself splits into double doors revealing the next scene | 1.15–1.3 | era/date change (the reference's signature move) |
+   | `whip` | whole frame slides out with heavy directional motion blur while the next slides in from the right; horizontal speed lines; tiny settle bounce; captions stay pinned | 0.52 | sudden change, panic, urgency |
+   | `vehicle` | a BIG blurred paper bus/car (`opts.variant`) crosses L→R like a squeegee — the new scene is revealed **behind it** while the old lingers to its right until exit | 0.9 | journey, travel, "going somewhere" |
    | `split` | center-split sliding doors | 0.46–0.50 | revealing a surprise |
    | `torn_right` | jagged white torn-paper wipe L→R | 0.50 | time passing |
    | `torn_up` | torn-paper wipe upward | 0.46–0.50 | rising hope / lift-off |
-   | `smoke` | red/amber/cream paper smoke burst | 0.72 | explosions, chaos, impact |
-   | `accordion` | screen splits into zigzag paper columns folding away one-by-one | 0.85–1.0 | systematic progress, chapter turn |
-   | `pageturn` | scene is a book page: lifts, shows paper back, drifts off | 1.0–1.15 | "chapter ends", nostalgia, biography beat |
-   | `crumple` | scene crumples into a paper ball and is tossed away | 1.0–1.15 | failure, rejection, throwing away the past |
-   | `plane` | scene folds in half twice → presses into a paper plane → swoops off | 1.15 | dream taking flight, launch, ambition |
-   | `shred` | scene rips into vertical strips that flutter down like confetti | 1.0–1.15 | collapse, heartbreak, everything falling apart |
+   | `smoke` | 50+ LARGE soft paper circles blast from center **in the next scene's palette** (`opts.tint: ['#F4EFE4', '#D94A3A', '#E8842C']`), flood the screen, thin out in place | 1.0 | explosions, chaos, big impact |
 
    Transitions execute over `[shot.end - dur, shot.end]`; the next shot pre-renders with
    `leadIn = dur`. First and last shots: `trans: null` on the last one.
 
-   **Emotion-matching cheat sheet:** bankruptcy/failure → `crumple` or `shred`;
-   rocket launch/ambition → `plane` or `torn_up`; big win reveal → `split` or `portal`;
-   era change → `wall3d` or `accordion`; reflective biography beat → `pageturn`.
+   **Emotion-matching cheat sheet:** era change → `wall3d` with years · journey → `vehicle` ·
+   sudden shock → `whip` · explosion/celebration → `smoke` (tint = next scene's palette) ·
+   memory/world entry → `portal` · reveal → `split`.
 
 2. `SUBTITLES` — `[start, end, 'HINGLISH PHRASE']` rows (from STEP 2). The engine draws the
    torn-white strip at `y=975` with red-highlighted active word; nothing else to configure.
@@ -245,7 +244,7 @@ Polish → re-preview → repeat (expect 2–3 rounds). Fix visual issues by edi
 
 ```bash
 # (optional) preview a single transition in a 9.6s demo reel before the full render:
-node render.js --showcase=crumple     # → ~/trans_crumple.mp4 (accordion|pageturn|crumple|plane|shred)
+node render.js --showcase=wall3d    # portal|wall3d|whip|vehicle|smoke
 
 node render.js                    # 1,500 frames → ~/elon_<topic>_story.mp4 (~25 MB)
 ffprobe -v error -print_format json -show_format -show_streams out.mp4
