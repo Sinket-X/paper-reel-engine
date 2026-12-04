@@ -51,8 +51,29 @@ node render.js                    # → ~/elon_musk_story.mp4
 - Child & adult body proportions (`child: true`, `shoulderW`, `headScale`)
 - Torn-white-paper subtitles with crimson active-word highlighting
 - Tilted spring pop-in paper tags (yellow/cream)
-- 5 signature transitions: portal zoom · 3D wall turn · split doors · torn wipes · smoke burst
+- **11 transitions in two series:**
+  - Series 1 (classic): portal zoom · 3D wall turn · split doors · torn wipes · smoke burst
+  - Series 2 (paper physics): **accordion fold** · **page turn** · **crumple & toss** · **fold-to-paper-plane** · **shred fall**
 - 14 ready pose presets (`PaperEngine.PUPPET_POSES`)
+
+## Transition showcase
+
+Preview any paper-physics transition in a 9.6s demo reel (3 scenes, transition plays twice):
+
+```bash
+node render.js --showcase=accordion   # zigzag paper columns fold away one-by-one
+node render.js --showcase=pageturn    # scene lifts like a book page & drifts off
+node render.js --showcase=crumple     # scene crumples into a ball & gets tossed
+node render.js --showcase=plane       # scene folds twice → paper plane swoops off
+node render.js --showcase=shred       # scene rips into strips that flutter down
+```
+
+Rendered demos live in [`assets/transitions/`](assets/transitions/) — plus the combined
+48s showreel `all_5_paper_transitions.mp4`.
+
+In your story's `timeline.js`, set `trans: { type: 'crumple', dur: 1.1 }` etc. — match the
+transition to the story beat (failure → crumple, launch → plane, collapse → shred…).
+See `SKILL.md` for the full emotion-matching cheat sheet.
 
 ## Files
 

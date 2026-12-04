@@ -38,6 +38,7 @@
   <script src="/paper-engine.js"></script>
   <script src="/scenes.js"></script>
   <script src="/timeline.js"></script>
+  <script src="/showcase.js"></script>
   <script>
     const stage = document.getElementById('stage');
     const ctx = stage.getContext('2d');
@@ -60,8 +61,6 @@
     window.runRenderJob = async function (mode) {
       try {
         await ensureReady();
-        const fps = window.ElonTimeline.FPS;
-        const total = window.ElonTimeline.TOTAL_FRAMES;
 
         if (mode === 'chars') {
           // ---- CHARACTER DESIGN SHEET (faces & outfits test page) ----
@@ -122,10 +121,13 @@
           return;
         }
 
-        // Full 1,500-frame render streamed directly to local Node -> FFmpeg stdin
+        // Full render (story or showcase) streamed directly to local Node -> FFmpeg stdin
+        const TL = mode === 'showcase' ? window.ShowcaseTimeline : window.ElonTimeline;
+        const total = TL.TOTAL_FRAMES;
+        const fps = TL.FPS;
         for (let f = 0; f < total; f++) {
           const t = f / fps;
-          window.ElonTimeline.renderFrameAtTime(ctx, t);
+          TL.renderFrameAtTime(ctx, t);
           const blob = await canvasToBlob(stage, 'image/jpeg', 0.95);
           await fetch(`/frame?f=${f}`, {
             method: 'POST',

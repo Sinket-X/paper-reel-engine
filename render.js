@@ -5,14 +5,20 @@ const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
 
+const showcaseArg = process.argv.find((a) => a.startsWith('--showcase'));
+const showcaseName = showcaseArg ? showcaseArg.split('=')[1] || 'accordion' : null;
 const mode = process.argv.includes('--preview')
   ? 'preview'
   : process.argv.includes('--chars')
   ? 'chars'
+  : showcaseName
+  ? 'showcase'
   : 'full';
 const ROOT = __dirname;
 const PREVIEW_DIR = process.env.PREVIEW_DIR || path.join(os.homedir(), '.cache', 'elon_preview');
-const OUT_MP4 = process.env.OUT_MP4 || path.join(os.homedir(), 'elon_musk_story.mp4');
+const OUT_MP4 =
+  process.env.OUT_MP4 ||
+  path.join(os.homedir(), showcaseName ? `trans_${showcaseName}.mp4` : 'elon_musk_story.mp4');
 
 if (mode === 'preview') {
   fs.mkdirSync(PREVIEW_DIR, { recursive: true });
@@ -29,7 +35,7 @@ let ffmpegProc = null;
 let frameCount = 0;
 const startTime = Date.now();
 
-if (mode === 'full') {
+if (mode === 'full' || mode === 'showcase') {
   ffmpegProc = spawn(
     'ffmpeg',
     [
@@ -92,7 +98,7 @@ const server = http.createServer((req, res) => {
       frameCount++;
       if (frameCount % 150 === 0 || frameCount === 1) {
         const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-        console.log(`Rendered ${frameCount}/1500 frames (${elapsed}s elapsed)`);
+        console.log(`Rendered ${frameCount} frames (${elapsed}s elapsed)`);
       }
       const ok = ffmpegProc.stdin.write(buf);
       if (ok) {
@@ -111,7 +117,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && u.pathname === '/done') {
     res.writeHead(200);
     res.end('bye');
-    if (mode === 'full' && ffmpegProc) {
+    if ((mode === 'full' || mode === 'showcase') && ffmpegProc) {
       ffmpegProc.stdin.end();
       ffmpegProc.on('close', (code) => {
         const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -153,8 +159,9 @@ const server = http.createServer((req, res) => {
 
 server.listen(0, '127.0.0.1', () => {
   const port = server.address().port;
-  const targetUrl = `http://127.0.0.1:${port}/index.html?mode=${mode}`;
-  console.log(`Render server listening on port ${port} (${mode} mode)`);
+  const trParam = showcaseName ? `&tr=${encodeURIComponent(showcaseName)}` : '';
+  const targetUrl = `http://127.0.0.1:${port}/index.html?mode=${mode}${trParam}`;
+  console.log(`Render server listening on port ${port} (${mode} mode${showcaseName ? ' ' + showcaseName : ''})`);
 
   chromeProc = spawn(
     process.env.CHROME_BIN || 'chromium',

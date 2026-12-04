@@ -261,6 +261,17 @@
         transitionTornWipe(mainCtx, bufA, bufB, rawP, 'up');
       } else if (tp === 'smoke') {
         transitionSmokeBurst(mainCtx, bufA, bufB, rawP);
+      } else if (tp === 'accordion') {
+        // Series-2 paper-physics transitions
+        window.PaperEngine.transitionAccordionFold(mainCtx, bufA, bufB, rawP);
+      } else if (tp === 'pageturn') {
+        window.PaperEngine.transitionPageTurn(mainCtx, bufA, bufB, rawP);
+      } else if (tp === 'crumple') {
+        window.PaperEngine.transitionCrumpleToss(mainCtx, bufA, bufB, rawP);
+      } else if (tp === 'plane') {
+        window.PaperEngine.transitionFoldToPlane(mainCtx, bufA, bufB, rawP);
+      } else if (tp === 'shred') {
+        window.PaperEngine.transitionShredFall(mainCtx, bufA, bufB, rawP);
       }
     } else {
       renderSingleShot(mainCtx, shot, t, prevLeadIn);

@@ -50,7 +50,10 @@ paper-reel-engine/
 ├── render.js                 ← node server: chromium → canvas JPEG frames → ffmpeg → MP4.
 │                                 `node render.js --preview` (16 keyframes)
 │                                 `node render.js --chars`   (character sheet)
+│                                 `node render.js --showcase=<tr>` (transition demo reel → ~/trans_<tr>.mp4)
 │                                 `node render.js`           (full 1,500-frame MP4)
+├── showcase.js               ← 3-scene demo timeline that showcases ONE transition
+│                                 (tr param: accordion|pageturn|crumple|plane|shred)
 ├── timeline.js               ← SHOTS array + SUBTITLES array (you will edit this)
 ├── scenes.js                 ← 14 scene painters (you will rewrite this for your topic)
 ├── templates/
@@ -60,7 +63,8 @@ paper-reel-engine/
 ├── fonts/                    ← Anton, Patrick Hand, Courier Prime (local @font-face — no CDN)
 └── assets/
     ├── character-sheet.jpg   ← what `--chars` produces
-    └── elon_musk_story.mp4   ← finished sample reel made with this exact pipeline
+    ├── elon_musk_story.mp4   ← finished sample reel made with this exact pipeline
+    └── transitions/          ← 5 paper-physics transition demo reels (01…05 + combined showreel)
 ```
 
 **The only two files you edit per story:** `scenes.js` and `timeline.js` (+ optionally the
@@ -188,19 +192,29 @@ Two arrays only:
      seam: true|false,   // vertical center paper seam (mono-tone wall scenes)
      trans: { type, dur } }
    ```
-   Transition vocabulary (pick deliberately, alternate types, avoid same type twice in a row):
+   Transition vocabulary — pick deliberately, alternate types, avoid same type twice in a row.
+   **Match the transition to the story mood** (the agent chooses; each has a personality):
 
-   | type | effect | good dur |
-   |---|---|---|
-   | `portal` | zoom-through a window/screen (`rect` = hole coords) | 0.55 |
-   | `wall3d` | 3D perspective wall rotation | 0.48–0.55 |
-   | `split` | center-split sliding doors | 0.46–0.50 |
-   | `torn_right` | jagged white torn-paper wipe L→R | 0.50 |
-   | `torn_up` | torn-paper wipe upward | 0.46–0.50 |
-   | `smoke` | red/amber/cream paper smoke burst | 0.72 |
+   | type | effect | good dur | use when |
+   |---|---|---|---|
+   | `portal` | zoom-through a window/screen (`rect` = hole coords) | 0.55 | entering a memory/world |
+   | `wall3d` | 3D perspective wall rotation | 0.48–0.55 | moving to a new place/era |
+   | `split` | center-split sliding doors | 0.46–0.50 | revealing a surprise |
+   | `torn_right` | jagged white torn-paper wipe L→R | 0.50 | time passing |
+   | `torn_up` | torn-paper wipe upward | 0.46–0.50 | rising hope / lift-off |
+   | `smoke` | red/amber/cream paper smoke burst | 0.72 | explosions, chaos, impact |
+   | `accordion` | screen splits into zigzag paper columns folding away one-by-one | 0.85–1.0 | systematic progress, chapter turn |
+   | `pageturn` | scene is a book page: lifts, shows paper back, drifts off | 1.0–1.15 | "chapter ends", nostalgia, biography beat |
+   | `crumple` | scene crumples into a paper ball and is tossed away | 1.0–1.15 | failure, rejection, throwing away the past |
+   | `plane` | scene folds in half twice → presses into a paper plane → swoops off | 1.15 | dream taking flight, launch, ambition |
+   | `shred` | scene rips into vertical strips that flutter down like confetti | 1.0–1.15 | collapse, heartbreak, everything falling apart |
 
    Transitions execute over `[shot.end - dur, shot.end]`; the next shot pre-renders with
    `leadIn = dur`. First and last shots: `trans: null` on the last one.
+
+   **Emotion-matching cheat sheet:** bankruptcy/failure → `crumple` or `shred`;
+   rocket launch/ambition → `plane` or `torn_up`; big win reveal → `split` or `portal`;
+   era change → `wall3d` or `accordion`; reflective biography beat → `pageturn`.
 
 2. `SUBTITLES` — `[start, end, 'HINGLISH PHRASE']` rows (from STEP 2). The engine draws the
    torn-white strip at `y=975` with red-highlighted active word; nothing else to configure.
@@ -230,6 +244,9 @@ Polish → re-preview → repeat (expect 2–3 rounds). Fix visual issues by edi
 ### STEP 7 — Full render & verify
 
 ```bash
+# (optional) preview a single transition in a 9.6s demo reel before the full render:
+node render.js --showcase=crumple     # → ~/trans_crumple.mp4 (accordion|pageturn|crumple|plane|shred)
+
 node render.js                    # 1,500 frames → ~/elon_<topic>_story.mp4 (~25 MB)
 ffprobe -v error -print_format json -show_format -show_streams out.mp4
 ```
