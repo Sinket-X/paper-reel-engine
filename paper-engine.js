@@ -168,7 +168,7 @@
       }
     }
 
-    // Optional subtle theatre center panel seam (seen in several iamnamang scenes)
+    // Optional subtle theatre center panel seam
     if (opts.centerSeam) {
       ctx.strokeStyle = 'rgba(20, 14, 8, 0.16)';
       ctx.lineWidth = 1.5;

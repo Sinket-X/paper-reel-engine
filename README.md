@@ -95,3 +95,18 @@ assets/            ← sample MP4 + character sheet
 ## License
 
 MIT — use it, remix it, tell better stories with it.
+
+
+## Engine 2 — Crayon Storybook (`crayon/`)
+
+Bold-outline crayon storybook reels with **real-human jointed characters** (huge
+expressive eyes, colored iris, brows/lips/ears/stubble, side-part hair), painterly
+crayon scenes, torn-line / blur / whip / push transitions, hook tag + PART badge,
+torn-white captions with crimson keywords, and a configurable watermark.
+
+```bash
+cd crayon
+node render.js --preview   # 16 preview frames
+node render.js --chars     # character design sheet
+node render.js             # full story MP4 (sample: crayon/elon_crayon_story.mp4)
+```
