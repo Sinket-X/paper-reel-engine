@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elon Musk Story — Crayon Storybook Engine</title>
+  <style>
+    @font-face {
+      font-family: 'Anton';
+      src: url('/fonts/Anton-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Patrick Hand';
+      src: url('/fonts/PatrickHand-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0e0e0e;
+      overflow: hidden;
+    }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="720" height="1280"></canvas>
+  <script src="/crayon-engine.js"></script>
+  <script src="/scenes.js"></script>
+  <script src="/timeline.js"></script>
+  <script>
+    const stage = document.getElementById('stage');
+    const ctx = stage.getContext('2d');
+
+    async function ensureReady() {
+      await Promise.all([
+        document.fonts.load('48px "Anton"'),
+        document.fonts.load('24px "Patrick Hand"'),
+      ]);
+      await document.fonts.ready;
+    }
+
+    function canvasToBlob(c, type, quality) {
+      return new Promise((resolve) => c.toBlob(resolve, type, quality));
+    }
+
+    window.runRenderJob = async function (mode) {
+      try {
+        await ensureReady();
+
+        if (mode === 'chars') {
+          // ---- CHARACTER DESIGN SHEET (real-human crayon cast) ----
+          const CE = window.CrayonEngine;
+          const bg = ctx.createLinearGradient(0, 0, 0, 1280);
+          bg.addColorStop(0, '#EFE6D0');
+          bg.addColorStop(1, '#DAC9A8');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 720, 1280);
+          ctx.drawImage(CE.crayonTexCanvas('charmtex', 5, 0.10, 0.05), 0, 0);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#181218';
+          ctx.font = '46px "Anton"';
+          ctx.fillText('CHARACTER SHEET', 360, 70);
+          ctx.font = '26px "Patrick Hand"';
+          ctx.fillStyle = '#6E5840';
+          ctx.fillText('real-human crayon cast — moods & outfits', 360, 106);
+
+          const V = [
+            { label: 'CHILD · SAD', cfg: { x: 200, y: 400, scale: 0.82, child: true, hairstyle: 'kid', hair: '#5B3A24', topColor: '#C9503E', pantsColor: '#4D3D30', seed: 5 }, pose: { mood: 'sad', headTilt: 5 } },
+            { label: 'CHILD · LAUGH', cfg: { x: 520, y: 400, scale: 0.82, child: true, hairstyle: 'kid', hair: '#2A1E16', topColor: '#3E6FB8', pantsColor: '#3A3348', seed: 8 }, pose: { mood: 'laugh', headTilt: -4, armL: 30, armR: 30, elbowL: 30, elbowR: 30 } },
+            { label: 'TEEN · DETERMINED', cfg: { x: 200, y: 758, scale: 0.86, hairstyle: 'elon', hair: '#5B3A24', top: 'hoodie', topColor: '#4E6653', pantsColor: '#3B3E3C', seed: 10 }, pose: { mood: 'determined', lookY: -0.2 } },
+            { label: 'MOM · WORRIED', cfg: { x: 520, y: 758, scale: 0.86, hairstyle: 'bun', hair: '#3B2A22', top: 'shirt', topColor: '#B0576B', pantsColor: '#5A4632', seed: 11 }, pose: { mood: 'worried', headTilt: 4, browLift: 1 } },
+            { label: 'ELON · ALL-IN', cfg: { x: 200, y: 1110, scale: 0.9, hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true, seed: 17 }, pose: { mood: 'determined', lookY: -0.25, armR: 18, elbowR: 16 } },
+            { label: 'ELON · CHEER', cfg: { x: 520, y: 1110, scale: 0.9, hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true, seed: 24 }, pose: { mood: 'laugh', headTilt: -3, armL: 46, armR: 46, elbowL: 18, elbowR: -18, browLift: 2 } },
+          ];
+          for (let i = 0; i < V.length; i++) {
+            CE.drawHumanChar(ctx, V[i].cfg, V[i].pose, 0.8);
+            ctx.fillStyle = '#3A322A';
+            ctx.font = '24px "Anton"';
+            ctx.fillText(V[i].label, V[i].cfg.x, V[i].cfg.y + 36);
+          }
+          const blob = await canvasToBlob(stage, 'image/jpeg', 0.94);
+          await fetch('/preview-frame?idx=chars', { method: 'POST', body: blob });
+          await fetch('/done', { method: 'POST' });
+          return;
+        }
+
+        if (mode === 'preview') {
+          const TL = window.CrayonTimeline;
+          const dur = TL.DURATION;
+          const sampleTimes = [];
+          for (let i = 0; i < 16; i++) sampleTimes.push((dur / 16) * i + 0.55);
+          for (let i = 0; i < sampleTimes.length; i++) {
+            window.CrayonTimeline.renderFrameAtTime(ctx, sampleTimes[i]);
+            const blob = await canvasToBlob(stage, 'image/jpeg', 0.94);
+            await fetch(`/preview-frame?idx=${i}&t=${sampleTimes[i].toFixed(2)}`, {
+              method: 'POST',
+              body: blob,
+            });
+          }
+          await fetch('/done', { method: 'POST' });
+          return;
+        }
+
+        // Full render streamed to Node -> FFmpeg
+        const TL = window.CrayonTimeline;
+        const total = TL.TOTAL_FRAMES;
+        const fps = TL.FPS;
+        for (let f = 0; f < total; f++) {
+          const t = f / fps;
+          TL.renderFrameAtTime(ctx, t);
+          const blob = await canvasToBlob(stage, 'image/jpeg', 0.95);
+          await fetch(`/frame?f=${f}`, { method: 'POST', body: blob });
+        }
+        await fetch('/done', { method: 'POST' });
+      } catch (err) {
+        await fetch('/error', {
+          method: 'POST',
+          body: String(err && err.stack ? err.stack : err),
+        });
+      }
+    };
+
+    window.addEventListener('load', () => {
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get('mode');
+      if (mode) {
+        window.runRenderJob(mode);
+      }
+    });
+  </script>
+</body>
+</html>

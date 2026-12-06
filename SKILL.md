@@ -361,3 +361,21 @@ node render.js               # full 1,343-frame MP4 (OUT_MP4 env override)
 # CHROME_BIN env picks the Chromium binary; watermark: append ?wm=%40HANDLE in index.html
 ```
 Sample outputs: `crayon/elon_crayon_story.mp4`, `crayon/character_sheet.jpg`.
+
+
+---
+
+# ENGINE 3 — BUFFETT REEL (buffett/)
+Warren Buffett "COLA KA BADSHAH?" story using the crayon engine — proves the
+engine generalizes to any subject. New pieces vs crayon/:
+- `hairstyle: 'elder'` — balding side-puffs + wispy strands (aged characters)
+- custom scene props: colaBottle / colaCrate (red-white branding), burger,
+  tickerBoard (animated stock rows), calendarWall (crossed-off years),
+  coinStack, houseFront, heartBig, gift boxes
+- 15 scenes: coin counting kid → first stock at 11 → paper rounds → office →
+  Omaha homecoming → cola discovery → 1988 all-in → doubt years → patience
+  (calendar 1988→1998→2008 + rising chart) → wealth growth → simple life
+  (burger+cola) → giving pledge (hearts/gifts/crowd) → finale podium
+- story beats 2 captions/shot, HOOK 'COLA KA BADSHAH?' + PART badge,
+  same tornV/blurMix/whip/push transitions, 44.9s, zero audio.
+Sample: buffett/warren_buffett_story.mp4

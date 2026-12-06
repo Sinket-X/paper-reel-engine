@@ -569,6 +569,27 @@
         const hy2 = hy - 4 + Math.sin(ang) * SK.headR * 0.95;
         toonFill(ctx, (c) => ell(c, hx2, hy2, 12, 12), hair, { outlineW: 2.6 });
       }
+    } else if (hairstyle === 'elder') {
+      // balding elder: side puffs, wispy strands, broad hairline
+      toonFill(ctx, (c) => {
+        c.moveTo(-SK.headR - 2, hy + 2);
+        c.quadraticCurveTo(-SK.headR - 7, hy - SK.headR * 0.5, -SK.headR * 0.74, hy - SK.headR * 0.7);
+        c.quadraticCurveTo(-SK.headR * 0.3, hy - SK.headR * 0.8, 0, hy - SK.headR * 0.76);
+        c.quadraticCurveTo(SK.headR * 0.3, hy - SK.headR * 0.8, SK.headR * 0.74, hy - SK.headR * 0.7);
+        c.quadraticCurveTo(SK.headR + 7, hy - SK.headR * 0.5, SK.headR + 2, hy + 2);
+        c.quadraticCurveTo(SK.headR * 0.62, hy - SK.headR * 0.4, SK.headR * 0.3, hy - SK.headR * 0.48);
+        c.quadraticCurveTo(-SK.headR * 0.42, hy - SK.headR * 0.56, -SK.headR - 2, hy + 2);
+        c.closePath();
+      }, hair);
+      ctx.strokeStyle = adjustHex(hair, -14);
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-SK.headR * 0.2, hy - SK.headR * 0.74);
+      ctx.quadraticCurveTo(-SK.headR * 0.1, hy - SK.headR * 0.9, -SK.headR * 0.26, hy - SK.headR * 0.92);
+      ctx.moveTo(SK.headR * 0.3, hy - SK.headR * 0.7);
+      ctx.quadraticCurveTo(SK.headR * 0.42, hy - SK.headR * 0.86, SK.headR * 0.56, hy - SK.headR * 0.82);
+      ctx.stroke();
     } else if (hairstyle === 'short') {
       toonFill(ctx, (c) => {
         c.moveTo(-SK.headR - 1, hy - 6);

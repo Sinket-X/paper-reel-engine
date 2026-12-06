@@ -110,3 +110,13 @@ node render.js --preview   # 16 preview frames
 node render.js --chars     # character design sheet
 node render.js             # full story MP4 (sample: crayon/elon_crayon_story.mp4)
 ```
+
+
+## Engine 3 — Buffett Reel (`buffett/`)
+
+Warren Buffett "COLA KA BADSHAH?" — same crayon storybook engine with aged
+characters (`hairstyle: 'elder'`), cola crates/bottles, stock ticker boards,
+year calendars, coin piles, gift-giving finale. 15 scenes, 44.9s, no audio.
+```bash
+cd buffett && node render.js          # full render (93s on 4-core)
+```
