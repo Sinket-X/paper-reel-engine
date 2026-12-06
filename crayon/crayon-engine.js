@@ -33,7 +33,7 @@
     return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   }
 
-  const OUTLINE = '#2E2634';
+  const OUTLINE = '#3E322C';
   const rad = (d) => (d * Math.PI) / 180;
 
   // ---- static texture caches -------------------------------------------------
@@ -48,6 +48,73 @@
       staticCache.set(key, c);
     }
     return c;
+  }
+
+  // Dense crosshatched paper weave — the watercolor-canvas texture that
+  // covers every frame in the reference reels (two diagonal strokes families
+  // + fiber dots, drawn with overlay blending at finish).
+  function paperWeaveCanvas() {
+    return getStatic('weave', W, H, (b, w, h) => {
+      const rng = mulberry32(40404);
+      b.lineCap = 'round';
+      // family 1: +45 deg light strokes
+      for (let i = 0; i < 2600; i++) {
+        const x = rng() * w;
+        const y = rng() * h;
+        const len = 6 + rng() * 16;
+        const a = Math.PI / 4 + (rng() - 0.5) * 0.14;
+        b.strokeStyle = `rgba(255, 252, 242, ${(0.05 + rng() * 0.07).toFixed(3)})`;
+        b.lineWidth = 1 + rng() * 1.6;
+        b.beginPath();
+        b.moveTo(x, y);
+        b.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        b.stroke();
+      }
+      // family 2: -45 deg dark strokes
+      for (let i = 0; i < 2600; i++) {
+        const x = rng() * w;
+        const y = rng() * h;
+        const len = 6 + rng() * 16;
+        const a = -Math.PI / 4 + (rng() - 0.5) * 0.14;
+        b.strokeStyle = `rgba(58, 42, 30, ${(0.04 + rng() * 0.06).toFixed(3)})`;
+        b.lineWidth = 1 + rng() * 1.6;
+        b.beginPath();
+        b.moveTo(x, y);
+        b.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        b.stroke();
+      }
+      // fiber dots
+      for (let i = 0; i < 5200; i++) {
+        const x = rng() * w;
+        const y = rng() * h;
+        const dark = rng() > 0.55;
+        b.fillStyle = dark
+          ? `rgba(52, 38, 28, ${(0.03 + rng() * 0.05).toFixed(3)})`
+          : `rgba(255, 253, 244, ${(0.03 + rng() * 0.05).toFixed(3)})`;
+        b.beginPath();
+        b.arc(x, y, 0.6 + rng() * 1.3, 0, Math.PI * 2);
+        b.fill();
+      }
+    });
+  }
+
+  // Wet blotches (organic stains like the burrow floor)
+  function blotchCanvas(key, seed, col, n = 9) {
+    return getStatic(key, W, H, (b) => {
+      const rng = mulberry32(seed);
+      for (let i = 0; i < n; i++) {
+        const x = rng() * W;
+        const y = H * 0.55 + rng() * H * 0.45;
+        const r = 30 + rng() * 90;
+        const g = b.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, col.replace('A', (0.10 + rng() * 0.10).toFixed(3)));
+        g.addColorStop(1, col.replace('A', '0'));
+        b.fillStyle = g;
+        b.beginPath();
+        b.ellipse(x, y, r, r * (0.55 + rng() * 0.4), rng() * 3, 0, Math.PI * 2);
+        b.fill();
+      }
+    });
   }
 
   function grainCanvas() {
@@ -88,21 +155,53 @@
   }
 
   function applyStorybookFinish(ctx, t) {
+    // soft warm glow bloom
     const g = ctx.createRadialGradient(W * 0.5, H * 0.42, W * 0.1, W * 0.5, H * 0.45, W * 0.85);
-    g.addColorStop(0, 'rgba(255, 246, 224, 0.05)');
+    g.addColorStop(0, 'rgba(255, 246, 224, 0.06)');
     g.addColorStop(1, 'rgba(255, 246, 224, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
+    // THE paper-weave canvas texture over everything (overlay-style)
     ctx.save();
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.62;
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.drawImage(paperWeaveCanvas(), 0, 0);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 0.30;
+    ctx.drawImage(paperWeaveCanvas(), 0, 0);
+    ctx.restore();
+    // warm muted color grade (mustard film print)
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = 'rgba(236, 214, 178, 0.20)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = 'rgba(255, 226, 176, 0.14)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    // film grain with subtle shimmer
+    ctx.save();
+    ctx.globalAlpha = 0.55;
     const ox = Math.floor((t * 7) % 5) - 2;
     const oy = Math.floor((t * 11) % 5) - 2;
     ctx.drawImage(grainCanvas(), ox, oy);
     ctx.restore();
-    const rg = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.32, W * 0.5, H * 0.5, W * 0.85);
-    rg.addColorStop(0, 'rgba(24, 16, 26, 0)');
-    rg.addColorStop(1, 'rgba(24, 16, 26, 0.34)');
+    // heavy vignette (edges + corners pull in warm brown)
+    const rg = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.30, W * 0.5, H * 0.5, W * 0.92);
+    rg.addColorStop(0, 'rgba(30, 18, 12, 0)');
+    rg.addColorStop(0.72, 'rgba(30, 18, 12, 0.14)');
+    rg.addColorStop(1, 'rgba(26, 14, 10, 0.52)');
     ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+    const lg = ctx.createLinearGradient(0, 0, 0, H);
+    lg.addColorStop(0, 'rgba(28, 18, 14, 0.20)');
+    lg.addColorStop(0.22, 'rgba(28, 18, 14, 0)');
+    lg.addColorStop(0.85, 'rgba(28, 18, 14, 0)');
+    lg.addColorStop(1, 'rgba(28, 18, 14, 0.30)');
+    ctx.fillStyle = lg;
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -267,6 +366,17 @@
     ctx.fillStyle = 'rgba(22, 14, 26, 0.20)';
     ell(ctx, 0, 3, SK.shoW * 1.5, 9);
     ctx.fill();
+
+    // painted halo glow behind dark-scene characters (reference bunk glow)
+    if (cfg.halo) {
+      const hg = ctx.createRadialGradient(0, -SK.head * 0.62, 10, 0, -SK.head * 0.62, SK.head * 1.35);
+      hg.addColorStop(0, 'rgba(255, 248, 230, 0.16)');
+      hg.addColorStop(1, 'rgba(255, 248, 230, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, -SK.head * 0.62, SK.head * 1.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const sw = pose.walk ? Math.sin(t * cadence + seed) * 15 * runAmp : 0;
     const sw2 = pose.walk ? Math.sin(t * cadence + seed + Math.PI) * 15 * runAmp : 0;
@@ -526,6 +636,18 @@
       ctx.quadraticCurveTo(ex, eyY + B[1] - (pose.browLift ?? 0), ex + side * ER * 0.20, eyY + B[2]);
       ctx.stroke();
     }
+
+    // painted blush cheeks + forehead/nose highlight (soft pastel)
+    ctx.fillStyle = 'rgba(224, 138, 110, 0.16)';
+    for (const side of [-1, 1]) {
+      ell(ctx, side * ER * 0.42, eyY + ER * 0.30, ER * 0.17, ER * 0.115);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255, 244, 220, 0.22)';
+    ell(ctx, -ER * 0.12, hy - ER * 0.42, ER * 0.34, ER * 0.20, -0.2);
+    ctx.fill();
+    ell(ctx, ER * 0.14, eyY + ER * 0.34, ER * 0.16, ER * 0.10);
+    ctx.fill();
 
     // nose — bridge + nostril curve
     ctx.strokeStyle = 'rgba(120, 74, 52, 0.7)';
@@ -793,11 +915,11 @@
   function drawWatermark(ctx, opts = {}) {
     ctx.save();
     ctx.globalAlpha = opts.alpha ?? 0.13;
-    ctx.font = `${opts.size ?? 30}px "Anton", sans-serif`;
+    ctx.font = `${opts.size ?? 34}px "Anton", sans-serif`;
     ctx.fillStyle = opts.color || '#F7F3EA';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(WATERMARK_TEXT, opts.x ?? W / 2, opts.y ?? H * 0.475);
+    ctx.fillText(WATERMARK_TEXT, opts.x ?? W / 2, opts.y ?? H * 0.815);
     ctx.restore();
   }
 
@@ -903,6 +1025,6 @@
     drawHumanChar,
     drawTornCaption, drawHookTag, drawPartBadge, drawWatermark, setWatermark,
     transitionTornV, transitionBlurMix, transitionWhip, transitionPush,
-    grainCanvas, crayonTexCanvas,
+    grainCanvas, crayonTexCanvas, paperWeaveCanvas, blotchCanvas,
   };
 })();
