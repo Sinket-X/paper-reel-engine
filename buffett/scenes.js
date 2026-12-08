@@ -6,7 +6,9 @@
           lightPool, rug, roomShell, decorateRoom, pottedPlant, plushBookshelf,
           posterTaped, windowNightCity, lightShaft, ceilingLamp, armchair,
           papersStack, wallFrame, shelfBox, hangingTags, wallClock, moonWindow,
-          floorStones, bushes, fgDepthProps } = CE;
+          floorStones, bushes, fgDepthProps,
+          paperJitter, spotlightBeam, ukStreet, globeMinis, thoughtCloud,
+          pigeons, shatterShards, jailBars, bedSide, parkBench } = CE;
 
   const rad = (d) => (d * Math.PI) / 180;
 
@@ -268,6 +270,7 @@
   function s01_coinRoom(ctx, lt, t) {
     roomShell(ctx, { floorY: 980, wallTop: '#332F58', wallBot: '#4E4370', floorCol: '#39325C', seed: 201, style: 'planks' });
     decorateRoom(ctx, 201, 980, { window: [60, 240, 180, 220], tags: ['DIME', 'PENNY'], art: 1 }, t);
+    spotlightBeam(ctx, 150, 240, 980, 40, 190, t, '196, 214, 238');
     rug(ctx, 360, 1160, 640, 170, '#3E5C86');
     drawHumanChar(ctx, {
       x: 300, y: 1165, scale: 1.4, child: true, seed: 5, halo: true,
@@ -465,6 +468,8 @@
   // S07 — Omaha return: simple house, mom waves, suitcase
   function s07_omaha(ctx, lt, t) {
     toonStage(ctx, '#7A9EC0', '#C2A47C', 207, 1010, '#9B7E55');
+    ukStreet(ctx, { seed: 21, night: false, roadY: 1046 }, t);
+    paperJitter(ctx, 207, t, 1.1);
     fgDepthProps(ctx, 207);
     toonFill(ctx, (c) => ell(c, 130, 210, 46, 46), '#E9C95C');
     // clouds
@@ -472,17 +477,7 @@
     ell(ctx, 420, 180, 64, 22); ctx.fill();
     ell(ctx, 380, 188, 36, 16); ctx.fill();
     ell(ctx, 460, 188, 36, 16); ctx.fill();
-    houseFront(ctx, 420, 1010, 1.25);
-    // picket fence segments
-    ctx.strokeStyle = 'rgba(240, 234, 220, 0.85)';
-    ctx.lineWidth = 6;
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath();
-      ctx.moveTo(30 + i * 40, 1000);
-      ctx.lineTo(30 + i * 40, 1090);
-      ctx.stroke();
-    }
-    ctx.beginPath(); ctx.moveTo(10, 1035); ctx.lineTo(250, 1035); ctx.stroke();
+    bushes(ctx, 1236, 44, 27);
     rug(ctx, 360, 1170, 720, 180, '#A08A66');
     drawHumanChar(ctx, {
       x: 250, y: 1190, scale: 1.36, seed: 11, halo: true,
@@ -605,6 +600,7 @@
       x: 640, y: 1155, scale: 0.95, seed: 17, halo: false,
       hairstyle: 'short', hair: '#2A1E16', topColor: '#4A5A6E', pantsColor: '#3A3348',
     }, { mood: 'worried', lookX: -0.7, headTilt: 5, armR: 24, elbowR: 36, armL: 8, elbowL: 8 }, t);
+    shatterShards(ctx, { x: 360, y: 470, n: 14, seed: 210, color: '#B8A462' }, Math.max(0, lt - 1.0));
     // whisper lines
     ctx.strokeStyle = 'rgba(240, 234, 220, 0.4)';
     ctx.lineWidth = 2.4;
@@ -685,6 +681,9 @@
     roomShell(ctx, { floorY: 1010, wallTop: '#C9B088', wallBot: '#A67E58', floorCol: '#9B7E55', seed: 213, style: 'planks' });
     lightPool(ctx, 360, 700, 320, 'rgba(255, 226, 170,', 0.22);
     decorateRoom(ctx, 213, 1010, { tags: ['OMAHA'], art: 1, clock: false }, t);
+    // thought-globe above the desk (world-simple metaphor)
+    globeMinis(ctx, { x: 360, y: 500, r: 175, seed: 213 }, t * 0.5);
+    paperJitter(ctx, 213, t, 1.1);
     rug(ctx, 360, 1170, 720, 180, '#A08A66');
     deskTop(ctx, 380, 1040, 460, 18);
     burger(ctx, 300, 1000, 1.2);
@@ -707,6 +706,7 @@
     lightPool(ctx, 360, 640, 340, 'rgba(255, 202, 140,', 0.26);
     decorateRoom(ctx, 214, 1010, { art: 1, tags: ['GIVE'], clock: false, lamp: false, plant: true }, t);
     heartBig(ctx, 360, 560, 1.5, t);
+    thoughtCloud(ctx, { x: 120, y: 300, w: 300, h: 150, seed: 14 }, t);
     // gift boxes
     for (const [gx, gy, gc] of [[150, 1010, '#A5483E'], [230, 1040, '#4A6EA0'], [560, 1020, '#5E8C61'], [620, 1060, '#C2913A']]) {
       toonFill(ctx, (c) => rr(c, gx - 34, gy - 52, 68, 52, 6), gc);

@@ -1,51 +1,47 @@
 // ============================================================================
-// TIMELINE — "SABSE BADA FAIL?" Elon Musk crayon storybook reel
-// Caption-driven like the fairy-tale shorts: hook tag + PART badge, torn
-// caption strips with crimson keyword, transitions at shot boundaries,
-// watermark on every frame.
+// TIMELINE — "COLA KA BADSHAH?" Warren Buffett crayon storybook reel
 (function () {
   const CE = window.CrayonEngine;
   const S = window.CrayonScenes;
   const { W, H } = CE;
 
-  // watermark is configurable via ?wm=... (feature), default @SINKETX
   const wmParam = new URLSearchParams(window.location.search).get('wm');
   if (wmParam) CE.setWatermark(wmParam);
 
   const SHOTS = [
-    { id: 's01_nightRoom', dur: 3.0, zoom: true, trans: { type: 'push', dur: 0.55 },
-      captions: ['EK *LADKA* THA', '*KITAABON* MEIN REHTA'] },
-    { id: 's02_dream', dur: 2.9, trans: { type: 'tornV', dur: 0.5 },
-      captions: ['SAPNE *ROCKET* WALE', 'BOLTE THE *AJEEB*'] },
-    { id: 's03_school', dur: 2.85, trans: { type: 'tornV', dur: 0.5 },
-      captions: ['SAB HANSTE THE US PE', 'BOLTE THE *PAGAL*'] },
-    { id: 's04_leave', dur: 2.9, trans: { type: 'push', dur: 0.55 },
-      captions: ['PHIR EK DIN GHAR CHHODA', '17 SAAL KA *THA*'] },
-    { id: 's05_america', dur: 2.9, trans: { type: 'tornV', dur: 0.5 },
-      captions: ['*AKELA* AMERICA GAYA', 'JEB MEIN KHAALI'] },
-    { id: 's06_code', dur: 2.85, trans: { type: 'tornV', dur: 0.5 },
-      captions: ['RAAT BHAR *CODE* LIKHA', 'DIN BHAR *KAAM*'] },
-    { id: 's07_startup', dur: 2.9, trans: { type: 'push', dur: 0.55 },
-      captions: ['PEHLA *STARTUP* BANAYA', 'BECHA CRORE MEIN'] },
-    { id: 's08_money', dur: 2.8, trans: { type: 'tornV', dur: 0.5 },
-      captions: ['PEHLI *KAMAAYI* AAAYI', 'MUSKURAYA BHAARI'] },
-    { id: 's09_allin', dur: 2.9, trans: { type: 'whip', dur: 0.5 },
-      captions: ['SAB KUCH LAGA DIYA', 'ROCKET BANANE MEIN'] },
-    { id: 's10_fail', dur: 2.95, trans: { type: 'blurMix', dur: 0.55 },
-      captions: ['ROCKET *FATAA* DHAMM', 'DOOSRA BHI FATAA'] },
-    { id: 's11_dark', dur: 2.9, trans: { type: 'blurMix', dur: 0.55 },
-      captions: ['SAB *KOHRA* HO GAYA', 'AKELA BETHA RAHA'] },
-    { id: 's12_rebuild', dur: 2.8, trans: { type: 'push', dur: 0.55 },
-      captions: ['PAR PHIR *UTH* GAYA', 'PHIR SE BOLA'] },
-    { id: 's13_launch', dur: 2.95, trans: { type: 'blurMix', dur: 0.55 },
-      captions: ['*TEESRA* ROCKET CHALA', 'AASMAN FAD KE'] },
-    { id: 's14_space', dur: 2.85, trans: { type: 'tornV', dur: 0.5 },
-      captions: ['SAPNE AAJ SACH HAIN', 'DUNIYA *BADAL* GAYI'] },
-    { id: 's15_crowd', dur: 4.3, trans: null,
-      captions: ['AAJ WOHI LADKA', 'SABSE *AMEER* HAI', 'TOH *JUDGE* MAT KARO', 'SAPNE *BADC* RAKHO'] },
+    { id: 's01_coinRoom', dur: 3.0, trans: { type: 'cut', dur: 0.05 , night: true },
+      captions: ['EK *LADKA* THA', '*PAISE* SE PYAAR'] },
+    { id: 's02_counting', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['GIINE THA *SIKKE*', 'YAAD THA *SAB*'] },
+    { id: 's03_books', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['*KITABON* KA DEEWANA', 'INVESTING KA *JADOO*'] },
+    { id: 's04_firststock', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['11 SAAL MEIN *PEHLA SHARE*', 'SAB BOLTE *PAGAL*'] },
+    { id: 's05_paper', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['SABERE *AKHBARE* BATTA', 'JUNOON *THA*'] },
+    { id: 's06_office', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['PEHLA *OFFICE* KHOLA', 'PAISA *PAISA* KARTA'] },
+    { id: 's07_omaha', dur: 2.85, trans: { type: 'cut', dur: 0.05 },
+      captions: ['OMAHA *GHAR* LAUTA', 'SIMPLE *JEETA*'] },
+    { id: 's08_cola', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['MILI *COLA* WALI COMPANY', 'DIL BOLA *LE LO*'] },
+    { id: 's09_1988', dur: 2.95, trans: { type: 'cut', dur: 0.05 },
+      captions: ['1988 MEIN *SAB* LAGAYA', '40 CRORE *SHARES*'] },
+    { id: 's10_doubt', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['LOG BOLTE *PAGAL* HAI', 'YE *KABHI* NAHI BECHA'] },
+    { id: 's11_patience', dur: 2.9, trans: { type: 'cut', dur: 0.05 },
+      captions: ['*SABR* KIYA SAALON', 'COLA *PIITA* RAHA'] },
+    { id: 's12_growth', dur: 2.8, trans: { type: 'cut', dur: 0.05 },
+      captions: ['DAULAT *CHHA* GAYA', 'HISAAB *GAYAB*'] },
+    { id: 's13_simple', dur: 2.85, trans: { type: 'cut', dur: 0.05 },
+      captions: ['PHIR BHI *SIMPLE* RAHA', 'BURGER AUR *COLA*'] },
+    { id: 's14_giving', dur: 2.85, trans: { type: 'cut', dur: 0.05 },
+      captions: ['DAULAT *BANT* DIYA', 'DUNIYA KO *WAAPIS*'] },
+    { id: 's15_crowd', dur: 4.4, trans: null,
+      captions: ['AAJ WOHI *LADKA*', 'COLA KA *BADSHAH* HAI', '*SABR* HI ASLI SONA', 'AAP BHI *RAKHNA*'] },
   ];
 
-  const HOOK = 'SABSE BADA FAIL?';
+  const HOOK = 'COLA KA BADSHAH?';
   const HOOK_DUR = 1.35;
   const FPS = 30;
 
@@ -76,23 +72,24 @@
     const lt = Math.max(0, tGlobal - effStart);
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    // slow storybook push-in
     const prog = Math.min(1, Math.max(0, lt / shot.dur));
-    const z = 1.0 + prog * 0.045;
+    const settle = lt < 0.18 ? 1 + 0.05 * Math.pow(1 - lt / 0.18, 2) : 1;
+    const z = (1.0 + prog * 0.045) * settle;
+    const drift = (Math.sin(lt * 0.33 + shot.start * 1.7) * 7 + Math.cos(lt * 0.21 + shot.start * 2.3) * 5) * prog;
     ctx.translate(W * 0.5, H * 0.5);
     ctx.scale(z, z);
     ctx.translate(-W * 0.5, -H * 0.5);
+    ctx.translate(drift, drift * 0.4);
     S[shot.id](ctx, lt, tGlobal);
     ctx.restore();
-    // captions
     for (let i = 0; i < shot.captions.length; i++) {
       const cs = shot.capStarts[i] + (leadIn || 0);
       const p = (lt - cs) / shot.capEach;
-      if (p > 0 && p < 1.08) {
-        CE.drawTornCaption(ctx, shot.captions[i], Math.min(1, p), shot.start * 10 + i, 1140);
+      if (p > 0 && p <= 1.0) {
+        CE.drawTornCaption(ctx, shot.captions[i], Math.min(1, p), shot.start * 10 + i);
       }
     }
-    CE.applyStorybookFinish(ctx, tGlobal);
+    CE.applyStorybookFinish(ctx, tGlobal, !!shot.night);
     CE.drawWatermark(ctx);
   }
 
@@ -110,6 +107,7 @@
       renderShot(cA, shot, t, prevLead);
       renderShot(cB, next, t, shot.trans.dur);
       const fn = {
+        cut: CE.transitionHardCut,
         tornV: CE.transitionTornV,
         blurMix: CE.transitionBlurMix,
         whip: CE.transitionWhip,
@@ -121,7 +119,6 @@
 
     renderShot(ctx, shot, t, prevLead);
 
-    // hook tag + PART badge over the opening
     if (t < HOOK_DUR + 0.4) {
       CE.drawHookTag(ctx, HOOK, t / HOOK_DUR, { y: 100, tilt: -2.5 });
       CE.drawPartBadge(ctx, 1, Math.max(0, (t - 0.25) / HOOK_DUR));
@@ -129,7 +126,7 @@
   }
 
   window.CrayonTimeline = {
-    NAME: 'SABSE BADA FAIL? — Elon crayon story',
+    NAME: 'COLA KA BADSHAH? — Warren Buffett crayon story',
     DURATION,
     FPS,
     TOTAL_FRAMES: Math.round(DURATION * FPS),

@@ -10,7 +10,10 @@
           lightPool, rug, roomShell, decorateRoom, pottedPlant, plushBookshelf,
           posterTaped, windowNightCity, lightShaft, ceilingLamp, armchair,
           papersStack, wallFrame, shelfBox, hangingTags, wallClock, moonWindow,
-          floorStones, bushes, fgDepthProps } = CE;
+          floorStones, bushes, fgDepthProps,
+          paperJitter, spotlightBeam, ukStreet, bazaarRow, globeMinis,
+          thoughtCloud, pigeons, toyCar, bedSide, parkBench, shatterShards,
+          jailBars } = CE;
 
   const rad = (d) => (d * Math.PI) / 180;
 
@@ -371,6 +374,7 @@
   function s01_nightRoom(ctx, lt, t) {
     roomShell(ctx, { floorY: 980, wallTop: '#332F58', wallBot: '#4E4370', floorCol: '#39325C', seed: 101, style: 'planks' });
     decorateRoom(ctx, 101, 980, { window: [470, 250, 190, 230], tags: ['ABC', 'XYZ'], art: 1 }, t);
+    spotlightBeam(ctx, 560, 240, 980, 44, 200, t, '196, 214, 238');
     bed(ctx, 60, 900, 260, 120);
     rug(ctx, 480, 1080, 300, 120, '#3E5C86');
     drawHumanChar(ctx, {
@@ -465,11 +469,8 @@
 
   // S04 — leaving home: teen + suitcase, mom waves, bus, station tags
   function s04_leave(ctx, lt, t) {
-    roomShell(ctx, { floorY: 990, wallTop: '#524C78', wallBot: '#A67E70', floorCol: '#86685A', seed: 104, style: 'planks' });
-    wallClock(ctx, 400, 300, 36, t);
-    decorateRoom(ctx, 104, 990, { tags: ['USA', 'DREAM'], art: 1, clock: false, lamp: false }, t);
-    fgDepthProps(ctx, 104);
-    rug(ctx, 360, 1140, 700, 200, '#9B7E66');
+    ukStreet(ctx, { seed: 7, night: false, roadY: 1046 }, t);
+    paperJitter(ctx, 104, t, 1.1);
     lightPool(ctx, 560, 1010, 260, 'rgba(255, 190, 110,', 0.22);
     crayonBus(ctx, 560, 1010, 0.94);
     drawHumanChar(ctx, {
@@ -490,7 +491,7 @@
     }, t);
     // luggage pile
     suitcase(ctx, 150, 1240, 1.1, '#63452B');
-    floorStones(ctx, 15, 1180, 1265, 7);
+    bushes(ctx, 1236, 44, 8);
   }
 
   // S05 — America skyline, young adult arrives (sun, flag, posters)
@@ -512,6 +513,7 @@
       armR: 20, elbowR: 22,
       rightProp: (c, wx, wy) => suitcase(c, wx + 12, wy + 60, 0.9),
     }, t);
+    pigeons(ctx, { x: 60, y: 1080, n: 5, seed: 5 }, t);
     toonFill(ctx, (c) => caps(c, 590, 1160, 590, 1050, 3, 3), '#6E6255');
     toonFill(ctx, (c) => rr(c, 592, 1052, 64, 40, 4), '#A5483E');
     ctx.fillStyle = 'rgba(255,253,246,0.85)';
@@ -656,6 +658,7 @@
     fgDepthProps(ctx, 110);
     launchPad(ctx, 360, 700, 1.1);
     smokePlume(ctx, 360, 680, 0.25 + p * 0.75, 77);
+    shatterShards(ctx, { x: 360, y: 620, n: 20, seed: 110, color: '#D88A4A' }, Math.max(0, lt - 0.9));
     rug(ctx, 360, 1160, 720, 180, '#3E3860');
     drawHumanChar(ctx, {
       x: 240, y: 1200, scale: 1.36, seed: 18, halo: true,
@@ -677,11 +680,12 @@
 
   // S11 — dark alone in the rain (puddle blotches, lamp post, halo)
   function s11_dark(ctx, lt, t) {
-    toonStage(ctx, '#1B1830', '#262038', 111, 1080, '#1E1A2C');
+    ukStreet(ctx, { seed: 12, night: true, roadY: 1090 }, t);
+    paperJitter(ctx, 111, t, 1.1);
     const rng = mulberry32(123);
-    ctx.strokeStyle = 'rgba(150, 170, 210, 0.30)';
+    ctx.strokeStyle = 'rgba(190, 205, 232, 0.34)';
     ctx.lineWidth = 2;
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 62; i++) {
       const rx = rng() * W;
       const ry = ((t * 620 + rng() * H * 2) % (H + 100)) - 50;
       ctx.beginPath();
@@ -689,20 +693,17 @@
       ctx.lineTo(rx - 8, ry + 26);
       ctx.stroke();
     }
-    lightPool(ctx, 360, 1140, 200, 'rgba(255, 220, 150,', 0.12);
+    lightPool(ctx, 430, 1160, 230, 'rgba(255, 220, 150,', 0.14);
     // puddles
     ctx.drawImage(blotchCanvas('rainblot', 91, 'rgba(140, 150, 190, A)'), 0, 0);
-    // lamp post
-    toonFill(ctx, (c) => caps(c, 620, 1220, 620, 700, 9, 11), '#3A3648');
-    lightPool(ctx, 620, 690, 190, 'rgba(255, 210, 130,', 0.30);
-    toonFill(ctx, (c) => ell(c, 620, 680, 26, 20), '#E3C165');
     drawHumanChar(ctx, {
-      x: 360, y: 1200, scale: 1.42, seed: 20, halo: true,
+      x: 430, y: 1210, scale: 1.42, seed: 20, halo: true,
       hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#232A38', pantsColor: '#1C212C', stubble: true, noShadow: true,
     }, {
       mood: 'cry', kneel: true, headTilt: 8, lookY: 0.3,
       armL: 20, armR: 20, elbowL: 34, elbowR: 34,
     }, t);
+    floorStones(ctx, 91, 1150, 1265, 9);
   }
 
   // S12 — rebuild: wind, papers flying, determined stand (garage again)
@@ -766,19 +767,17 @@
 
   // S14 — space hero shot (earth, stars, sparkle ring)
   function s14_space(ctx, lt, t) {
-    toonStage(ctx, '#100E26', '#1C1A3C', 114, 0, null);
-    bokehNight(ctx, 99, 600, 140, 'rgba(140, 120, 230,');
-    earthGlow(ctx, 1040);
-    crayonRocket(ctx, 360, 560 + Math.sin(t * 1.2) * 16, 1.9, Math.sin(t * 0.7) * 5);
-    for (let i = 0; i < 8; i++) {
-      const a = t * 0.8 + i * 0.79;
-      const sx = 360 + Math.cos(a) * 250;
-      const sy = 500 + Math.sin(a) * 150;
-      ctx.fillStyle = 'rgba(255, 250, 224, 0.85)';
-      ctx.beginPath();
-      ctx.arc(sx, sy, 2.6 + (i % 3), 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.fillStyle = '#141A2C';
+    ctx.fillRect(0, 0, W, H);
+    paperJitter(ctx, 114, t, 1.1);
+    globeMinis(ctx, { x: 360, y: 610, r: 262, seed: 14 }, t);
+    // tiny rocket orbiting the globe
+    const oa = t * 0.55;
+    ctx.save();
+    ctx.translate(360 + Math.cos(oa) * 396, 610 + Math.sin(oa) * 250);
+    ctx.rotate(oa + Math.PI / 2);
+    crayonRocket(ctx, 0, 0, 0.55, 0);
+    ctx.restore();
   }
 
   // S15 — celebration stage + confetti + bunting + crowd

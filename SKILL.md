@@ -401,3 +401,52 @@ engine generalizes to any subject. New pieces vs crayon/:
 - story beats 2 captions/shot, HOOK 'COLA KA BADSHAH?' + PART badge,
   same tornV/blurMix/whip/push transitions, 44.9s, zero audio.
 Sample: buffett/warren_buffett_story.mp4
+
+
+---
+
+# ENGINE 4 — V6 "OG-GRADE" LAYER (decoded from 2 new reference shorts)
+
+Reverse-engineered frame-by-frame from `U3v7S31rmsU` (Mr.Bean) + `6q-Vzhx5xEU`
+(John the Don). These specs are now the QUALITY BAR for every scene.
+
+## Measured spec (from pixel sampling + cut detection)
+| Element | Reference reality | Engine v6 |
+|---|---|---|
+| Transitions | HARD CUTS only (scene-cut detection: 18/16 zero-fade cuts; 2-3 frame scale-settle on entrance) | `trans:{type:'cut'}` + settle 1.05→1.0 in 0.18s |
+| Camera | push-in + lateral drift, never static | drift = sin/cos ±12px * prog |
+| Caption strip | white torn strip, center ≈75.7-83.3% H, snug, keyword crimson from frame 1, font chunkier than 50px | 56px Anton, y=1012 (79% H), stripH 92 |
+| Paper cutouts | every element = paper piece: pale rim between fill and dark contour | `toonFill` paper-edge underlay (+4.2px, rgba(250,246,235,.85)) |
+| Puppets | visible brass JOINT SCREWS at shoulders/elbows/knees | `jointScrew()` auto via cfg.joints |
+| Animation | stop-motion on 2s (~12fps quantized jitter, never buttery) | `paperJitter()` + char micro-jitter |
+| Lighting | night = COOL slate/navy grade (never warm); beams = layered translucent cones + elliptical pool | `applyStorybookFinish(ctx,t,night)` + `spotlightBeam()` |
+| Tween | tweed/check fabric on jackets | `cfg.check = true` (patternCheck) |
+
+## V6 environment kit (engine exports)
+- `ukStreet(ctx,{x,y,scale,seed,night,roadY})` — UK terraced row: 3 brick houses,
+  sash windows (lit warm at night), colored doors, lamp post w/ glow, red
+  postbox, cobble road at night / dashed day, chimneys.
+- `bazaarRow(ctx,{seed,floorY,warm})` — Indian bazaar: pastel 3x2 facades,
+  arched shuttered windows, striped awnings, balcony+plant, shop shelves with
+  colorful goods, power pole + sagging wires.
+- `globeMinis(ctx,{x,y,r,seed},t)` — paper earth + 10 minis STANDING on the
+  edge (rotated outward, feet on circle) + twinkling stars.
+- `spotlightBeam(ctx,x,topY,groundY,w0,w1,t)` — landing beam: 2 nested cones +
+  ground pool + flicker.
+- `thoughtCloud(ctx,{x,y,w,h})` — cotton cloud w/ mini silhouettes + trail bubbles.
+- `pigeons`, `toyCar` (roof-driver gag), `bedSide` (sleeper+teddy breathing),
+  `parkBench`, `shatterShards` (statue-break burst), `jailBars`.
+- `setPaperEdge(on)` global toggle; `paperJitter(ctx,seed,t,amp)` for any prop.
+
+## Scene rules (v6)
+1. Interiors stay ENVIRONMENT-FIRST (v4); exteriors use ukStreet/bazaarRow.
+2. Night shots: `night:true` in timeline shot → cool grade + warm lit windows.
+3. Characters/props ALWAYS paper-jitter; nothing is static.
+4. Captions: fixed crimson keyword (`*phrase*`), 56px, whole-strip spring pop,
+   kill old strip exactly at p=1.0 (overlap bug).
+5. Emotional beats get spotlightBeam or globeMinis metaphor; hardware-store
+   level of detail in every scene (v4 rule unchanged).
+
+Verified outputs: crayon/elon_crayon_story.mp4 (44.9s, v6) +
+buffett/warren_buffett_story.mp4 (44.9s, v6). Style-test harness with 6
+reference-beat recreations validated every v6 spec before integration.
