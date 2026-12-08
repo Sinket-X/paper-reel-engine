@@ -326,7 +326,7 @@
     rug(ctx, 360, 1160, 700, 180, '#5E4A5C');
     drawHumanChar(ctx, {
       x: 420, y: 1185, scale: 1.4, seed: 7, halo: true,
-      hairstyle: 'short', hair: '#A5763E', top: 'shirt', topColor: '#4A6EA0', pantsColor: '#3B3E3C',
+      hairstyle: 'short', likeness: 'buffett', hair: '#A5763E', top: 'shirt', topColor: '#4A6EA0', pantsColor: '#3B3E3C',
     }, {
       mood: 'happy', lookY: 0.3, headTilt: 5,
       armL: 44, armR: 44, elbowL: 60, elbowR: 60,
@@ -394,7 +394,7 @@
     rug(ctx, 360, 1160, 720, 190, '#A08A66');
     drawHumanChar(ctx, {
       x: 300, y: 1180, scale: 1.36, seed: 9, halo: true,
-      hairstyle: 'short', hair: '#A5763E', top: 'jacket', topColor: '#6E6255', pantsColor: '#3B3E3C',
+      hairstyle: 'short', likeness: 'buffett', hair: '#A5763E', top: 'jacket', topColor: '#6E6255', pantsColor: '#3B3E3C',
     }, {
       mood: 'determined', walk: true, headTilt: -3,
       armR: 30, elbowR: 40,
@@ -457,7 +457,7 @@
     }
     drawHumanChar(ctx, {
       x: 430, y: 1185, scale: 1.34, seed: 10, halo: true,
-      hairstyle: 'short', hair: '#A5763E', top: 'jacket', topColor: '#3E5C78', pantsColor: '#3B3E3C',
+      hairstyle: 'short', likeness: 'buffett', hair: '#A5763E', top: 'jacket', topColor: '#3E5C78', pantsColor: '#3B3E3C',
     }, {
       mood: 'happy', lookX: -0.3, browLift: 1,
       armR: 46, elbowR: -12,
@@ -481,7 +481,7 @@
     rug(ctx, 360, 1170, 720, 180, '#A08A66');
     drawHumanChar(ctx, {
       x: 250, y: 1190, scale: 1.36, seed: 11, halo: true,
-      hairstyle: 'short', hair: '#A5763E', top: 'jacket', topColor: '#6E6255', pantsColor: '#3B3E3C',
+      hairstyle: 'short', likeness: 'buffett', hair: '#A5763E', top: 'jacket', topColor: '#6E6255', pantsColor: '#3B3E3C',
     }, {
       mood: 'happy', headTilt: -3,
       armR: 24, elbowR: 26,
@@ -515,7 +515,7 @@
     rug(ctx, 360, 1180, 720, 170, '#8A5E50');
     drawHumanChar(ctx, {
       x: 560, y: 1200, scale: 1.38, seed: 13, halo: true,
-      hairstyle: 'short', hair: '#A5763E', top: 'jacket', topColor: '#3E5C78', pantsColor: '#3B3E3C',
+      hairstyle: 'short', likeness: 'buffett', hair: '#A5763E', top: 'jacket', topColor: '#3E5C78', pantsColor: '#3B3E3C',
     }, {
       mood: 'laugh', headTilt: -4, browLift: 2, lookY: 0.2,
       armR: 52, elbowR: -14,
@@ -546,7 +546,7 @@
     colaBottle(ctx, 620, 1020, 0.8);
     drawHumanChar(ctx, {
       x: 230, y: 1200, scale: 1.36, seed: 14, halo: true,
-      hairstyle: 'short', hair: '#A5763E', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
+      hairstyle: 'short', likeness: 'buffett', hair: '#A5763E', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
     }, {
       mood: 'determined', lookY: -0.3, browLift: 1,
       armR: 60, elbowR: -18,
@@ -586,7 +586,7 @@
     rug(ctx, 360, 1170, 720, 170, '#3E3860');
     drawHumanChar(ctx, {
       x: 360, y: 1195, scale: 1.38, seed: 15, halo: true,
-      hairstyle: 'short', hair: '#A5763E', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
+      hairstyle: 'short', likeness: 'buffett', hair: '#A5763E', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
     }, {
       mood: 'determined', headTilt: -2, browLift: 1,
       armL: 14, armR: 14, elbowL: 8, elbowR: 8,
@@ -634,7 +634,7 @@
     ctx.beginPath(); ctx.moveTo(640, 740); ctx.lineTo(622, 748); ctx.lineTo(636, 760); ctx.closePath(); ctx.fill();
     drawHumanChar(ctx, {
       x: 360, y: 1200, scale: 1.38, seed: 18, halo: true,
-      hairstyle: 'elder', hair: '#D8D2C6', top: 'jacket', topColor: '#6E6255', pantsColor: '#3B3E3C',
+      hairstyle: 'elder', likeness: 'buffett', hair: '#D8D2C6', top: 'jacket', topColor: '#6E6255', pantsColor: '#3B3E3C',
       glasses: true, iris: '#6E5A48',
     }, {
       mood: 'happy', headTilt: -3, lookY: 0.15,
@@ -653,7 +653,7 @@
     rug(ctx, 360, 1170, 720, 180, '#544A64');
     drawHumanChar(ctx, {
       x: 360, y: 1205, scale: 1.4, seed: 19, halo: true,
-      hairstyle: 'elder', hair: '#D8D2C6', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
+      hairstyle: 'elder', likeness: 'buffett', hair: '#D8D2C6', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
       glasses: true, iris: '#6E5A48',
     }, {
       mood: 'smug', headTilt: -2, browLift: 1,
@@ -691,7 +691,7 @@
     colaBottle(ctx, 500, 1015, 0.85);
     drawHumanChar(ctx, {
       x: 360, y: 1215, scale: 1.4, seed: 20, halo: true,
-      hairstyle: 'elder', hair: '#D8D2C6', top: 'jacket', topColor: '#8A5E50', pantsColor: '#3B3E3C',
+      hairstyle: 'elder', likeness: 'buffett', hair: '#D8D2C6', top: 'jacket', topColor: '#8A5E50', pantsColor: '#3B3E3C',
       glasses: true, iris: '#6E5A48',
     }, {
       mood: 'laugh', headTilt: -3, browLift: 2, lookY: 0.1,
@@ -725,7 +725,7 @@
     rug(ctx, 360, 1180, 720, 170, '#6E585E');
     drawHumanChar(ctx, {
       x: 360, y: 1210, scale: 1.36, seed: 21, halo: true,
-      hairstyle: 'elder', hair: '#D8D2C6', top: 'jacket', topColor: '#3E5C78', pantsColor: '#23282E',
+      hairstyle: 'elder', likeness: 'buffett', hair: '#D8D2C6', top: 'jacket', topColor: '#3E5C78', pantsColor: '#23282E',
       glasses: true, iris: '#6E5A48',
     }, {
       mood: 'happy', headTilt: -2, browLift: 1,
@@ -755,7 +755,7 @@
     ctx.stroke();
     drawHumanChar(ctx, {
       x: 360, y: 930, scale: 1.35, seed: 22, halo: true,
-      hairstyle: 'elder', hair: '#D8D2C6', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
+      hairstyle: 'elder', likeness: 'buffett', hair: '#D8D2C6', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E',
       glasses: true, iris: '#6E5A48',
     }, {
       mood: 'laugh', headTilt: -3, browLift: 2,

@@ -475,7 +475,7 @@
     crayonBus(ctx, 560, 1010, 0.94);
     drawHumanChar(ctx, {
       x: 270, y: 1185, scale: 1.4, seed: 10, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'hoodie', topColor: '#4E6653', pantsColor: '#3B3E3C',
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'hoodie', topColor: '#4E6653', pantsColor: '#3B3E3C',
     }, {
       mood: 'determined', walk: false,
       armR: 24, elbowR: 26,
@@ -507,7 +507,7 @@
     rug(ctx, 360, 1150, 720, 180, '#A08A66');
     drawHumanChar(ctx, {
       x: 330, y: 1190, scale: 1.42, seed: 12, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#4C74C8', pantsColor: '#3B3E3C',
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#4C74C8', pantsColor: '#3B3E3C',
     }, {
       mood: 'determined', lookY: -0.5, headTilt: -3,
       armR: 20, elbowR: 22,
@@ -533,7 +533,7 @@
     rug(ctx, 380, 1180, 500, 130, '#3E3868');
     drawHumanChar(ctx, {
       x: 500, y: 1180, scale: 1.36, seed: 13, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'tee', topColor: '#C2913A', pantsColor: '#3B3E3C',
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'tee', topColor: '#C2913A', pantsColor: '#3B3E3C',
     }, {
       mood: 'determined', lookX: -0.5, lookY: -0.15,
       armL: 38, armR: 34, elbowL: 52, elbowR: 46,
@@ -575,7 +575,7 @@
     shelfBox(ctx, 46, 838, 78, 56, '#7E5636');
     drawHumanChar(ctx, {
       x: 420, y: 1180, scale: 1.34, seed: 14, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'tee', topColor: '#4A6EA0', pantsColor: '#3B3E3C',
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'tee', topColor: '#4A6EA0', pantsColor: '#3B3E3C',
     }, {
       mood: 'happy', lookX: -0.3,
       armR: 52, elbowR: -14, headTilt: -2, browLift: 1,
@@ -605,7 +605,7 @@
     ctx.beginPath(); ctx.arc(676, 914, 9, -0.6, 2.4); ctx.stroke();
     drawHumanChar(ctx, {
       x: 360, y: 1215, scale: 1.38, seed: 16, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'tee', topColor: '#5E8C61', pantsColor: '#3B3E3C',
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'tee', topColor: '#5E8C61', pantsColor: '#3B3E3C',
     }, {
       mood: 'laugh', lookY: -0.3, headTilt: -3, browLift: 2,
       armL: 46, armR: 46, elbowL: -10, elbowR: 10,
@@ -622,7 +622,7 @@
     rug(ctx, 360, 1160, 720, 180, '#463F66');
     drawHumanChar(ctx, {
       x: 230, y: 1210, scale: 1.4, seed: 17, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
     }, {
       mood: 'determined', lookY: -0.35,
       armR: 64, elbowR: -20, armL: 12,
@@ -662,7 +662,7 @@
     rug(ctx, 360, 1160, 720, 180, '#3E3860');
     drawHumanChar(ctx, {
       x: 240, y: 1200, scale: 1.36, seed: 18, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
     }, { mood: 'shock', lookY: -0.6, headTilt: -5, browLift: 3, armL: 22, armR: 22, elbowL: 10, elbowR: 10 }, t);
     drawHumanChar(ctx, {
       x: 470, y: 1195, scale: 1.26, seed: 19,
@@ -698,7 +698,7 @@
     ctx.drawImage(blotchCanvas('rainblot', 91, 'rgba(140, 150, 190, A)'), 0, 0);
     drawHumanChar(ctx, {
       x: 430, y: 1210, scale: 1.42, seed: 20, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#232A38', pantsColor: '#1C212C', stubble: true, noShadow: true,
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#232A38', pantsColor: '#1C212C', stubble: true, noShadow: true,
     }, {
       mood: 'cry', kneel: true, headTilt: 8, lookY: 0.3,
       armL: 20, armR: 20, elbowL: 34, elbowR: 34,
@@ -724,7 +724,7 @@
     rug(ctx, 360, 1160, 720, 180, '#544A64');
     drawHumanChar(ctx, {
       x: 360, y: 1215, scale: 1.5, seed: 21, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
     }, {
       mood: 'determined', lookY: -0.3, headTilt: -3, browLift: 1,
       armL: 14, armR: 14, elbowL: 8, elbowR: 8,
@@ -761,7 +761,7 @@
     smokePlume(ctx, 360, 1090, Math.max(0, 1 - lt * 0.7) * 0.8, 55, ['#C0A898', '#A09484', '#847A6E']);
     drawHumanChar(ctx, {
       x: 110, y: 1215, scale: 1.28, seed: 23, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
     }, { mood: 'happy', lookY: -0.7, headTilt: -6, armR: 40, elbowR: -8, browLift: 2 }, t);
   }
 
@@ -800,7 +800,7 @@
     ctx.stroke();
     drawHumanChar(ctx, {
       x: 360, y: 930, scale: 1.35, seed: 24, halo: true,
-      hairstyle: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
+      hairstyle: 'elon', likeness: 'elon', hair: '#5B3A24', top: 'jacket', topColor: '#2E3A4E', pantsColor: '#23282E', stubble: true,
     }, {
       mood: 'laugh', headTilt: -3, browLift: 2,
       armL: 120, armR: -120, elbowL: -20, elbowR: 20,

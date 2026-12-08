@@ -323,7 +323,7 @@ strips with crimson keyword, yellow hook tag + red PART badge, configurable wate
 ## Character system — CrayonEngine.drawHumanChar(ctx, cfg, pose, t)
 cfg: { x, y(feet), scale, child, skin, hair, hairstyle:'elon'|'kid'|'bun'|'curly'|'short',
 top:'tee'|'jacket'|'hoodie'|'shirt', topColor, pantsColor, shoeColor, iris, stubble,
-glasses, lips, seed }
+glasses, lips, seed, likeness:'elon'|'buffett'|'custom', customFace:fn(ctx,F) }
 pose: { mood:'neutral'|'happy'|'laugh'|'sad'|'cry'|'shock'|'angry'|'grit'|'determined'|
 'worried'|'sleep'|'smug', walk, run, lookX(-1..1), lookY, headTilt, browLift, armL/armR(deg,
 0=down), elbowL/elbowR, eyesClosed, kneel, sit, tilt, leftProp/rightProp(ctx,wx,wy), blink auto }
@@ -450,3 +450,89 @@ Reverse-engineered frame-by-frame from `U3v7S31rmsU` (Mr.Bean) + `6q-Vzhx5xEU`
 Verified outputs: crayon/elon_crayon_story.mp4 (44.9s, v6) +
 buffett/warren_buffett_story.mp4 (44.9s, v6). Style-test harness with 6
 reference-beat recreations validated every v6 spec before integration.
+
+
+---
+
+# AI CHARACTER DESIGN PLAYBOOK (v8.1) — AI KHUD DESIGN KAREGA
+
+## GOLDEN RULE — engine mein koi inbuilt character NAHI hai
+Engine sirf PAINTS + PARTS deta hai (toonFill hatch, wobbly outline, ell, palettes,
+room kit). Character ka NAAM ho to AI KHUD uski tarah design karega — Elon, Buffett,
+Shinchan, Doraemon, ya bilkul naya. Process har character ke liye SAME hai:
+**samjho → reference lo → features list → customFace code → world design →
+20-point self-check → render.** Engine file edit karne ki zaroorat NAHI —
+`customFace` hook har naya character bina engine-touch ke inject karta hai.
+(Engine ke `likeness:'elon'/'buffett'` recipes isi process se bane hain — wo
+EXAMPLES hain, exception nahi.)
+
+## Step 1 — Character SAMJHO (knowledge first)
+Naam padhte hi AI ko pata hona chahiye: kaun hai, body/face type, hair, outfit,
+personality, aur uski DUNIYA. Cartoon ho to source-show ka design, real person ho
+to photo-accurate. Example: "Shinchan" → Japanese 5 saal ka ladka, round face,
+chhoti dot eyes, moti brows, red top + yellow shorts, ghar = Japanese apartment.
+
+## Step 2 — REFERENCE IMAGE LO (mandatory, ittu sa bhi andaza nahi)
+- User ne upload kiya? Wahi PRIMARY hai.
+- Nahi to khud image-search karo: `<name> closeup face portrait` +
+  `<name> full body outfit` + `<name> <signature item>`. 2–3 refs minimum.
+- Har ref dekh kar likho: hairline direction, brow shape+height, eye size,
+  nose shape, mouth, jaw, skin tone, outfit colors. Ye likha hua spec
+  Step 4 ka input hai.
+
+## Step 3 — SIGNATURE FEATURES LIST (5–8 bullets + silhouette test)
+Wo 5–8 cheezein jo door se pehchan dein. Har feature measure likho:
+`hair: swept-back quiff, forehead open` · `brows: straight, LOW, thick` ·
+`glasses: big round, thin silver rim` · `stubble: jaw dot field`.
+SILHOUETTE TEST: aankhein-hair-muah CHHUPA do — sirf silhouette se pehchanna
+chahiye (bald crown + round glasses = Buffett; green + red nose = Oggy).
+
+## Step 4 — customFace LIKHO (engine edit NAHI)
+Scene cfg mein: `{ likeness:'custom', customFace: myFaceFn, hair, skin, ... }`.
+Hook head ke CENTER origin par, HAIR ke baad / EYES se pehle chalta hai —
+perfect slot: forehead, brows, glasses, freckles, marks. `likeness:'custom'`
+deta hi default brows/lids/glasses band kar deta hai.
+F kit: `{ hy (head-center y), eyY (eye y), ER (eye radius ≈ headR), headR, hair,
+skin, OUTLINE, ell(ctx? no: ell(x,y,rx,ry,rot)), toonFill(ctx, pathFn, fill, opts),
+adjustHex(hex,±amt), cfg, pose, t }` — ell/toonFill/adjustHex engine ke hain,
+direct call karo.
+
+```js
+// scenes.js — naya character (Shinchan-jaisa example)
+function shinchanFace(ctx, F) {
+  const { hy, eyY, ER, adjustHex } = F;
+  // moti chhote brows: high tiny arcs
+  ctx.strokeStyle = adjustHex(F.hair, -10);
+  ctx.lineWidth = ER * 0.16; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(s * ER * 0.34, eyY - ER * 0.62, ER * 0.20, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  }
+  // signature cheek blush
+  F.ell(-ER * 0.64, eyY + ER * 0.38, ER * 0.17, ER * 0.11, 0);
+  F.ell( ER * 0.64, eyY + ER * 0.38, ER * 0.17, ER * 0.11, 0);
+}
+// scene cfg: { likeness:'custom', customFace: shinchanFace, hair:'#3B2B20', ... }
+```
+PAPER-CRAFT RULES har naye feature par: toonFill (hatch inside), wobbly double
+outline, pastel fills, simple bold shapes. Flat digital color = REJECT.
+
+## Step 5 — Character ka WORLD design (environment-first rule unchanged)
+"Shinchan → Japanese ghar: window, sliding door, TV, kutte ka ghar."
+Engine kit (roomShell, decorateRoom, windowNightCity, bazaarRow, parkBench,
+globeMinis...) + naye seeded props scenes.js mein. Empty wall = dead reel.
+
+## Step 6 — 20-POINT SELF-CHECK LOOP (AI khud chale, min 3 rounds)
+```
+CHROME_BIN=<chrome> PREVIEW_DIR=/tmp/qaN node render.js --preview
+```
+→ frame_XX.jpg READ karo → reference ke saath side-by-side compare → SCORECARD
+har feature ka: `feature | ref mein | mere mein | PASS/FAIL`. Ek bhi FAIL →
+fix → re-preview. Repeat jab tak 8+ features PASS + overall "naam bata do to
+pehchan lo" feel. Exact photocopy nahi chahiye — SIGNATURE design accha chahiye.
+(Ittu sa mismatch bhi reject — khud hi apna sabse sakht critic bano.)
+
+## Step 7 — Full render + final QA
+Contact sheet frame-by-frame, caption overlap mid-shot check, ffprobe 720x1280
+30fps yuv420p **0 audio**, watermark @SINKETX, phir deliver.

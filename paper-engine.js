@@ -1087,7 +1087,7 @@
   }
 
   // ============================================================================
-  // TORN-PAPER SUBTITLES & FLOATING TAPE BANNERS (EXACT IAMNAMANG TYPOGRAPHY)
+  // TORN-PAPER SUBTITLES & FLOATING TAPE BANNERS (reference-exact typography)
   // ============================================================================
   function buildTornRectPath(ctx, x, y, w, h, seed = 42, amp = 4.2) {
     const rng = mulberry32(seed);

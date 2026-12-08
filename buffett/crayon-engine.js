@@ -1,3 +1,4 @@
+// Crayon Engine v8.1 (customFace hook + AI character-design playbook)
 // ============================================================================
 // CRAYON STORYBOOK ENGINE v2 — bold-outline crayon storybook reels:
 // REAL-HUMAN jointed characters (neck/shoulders/elbows/knees, colored iris,
@@ -193,12 +194,12 @@
     // heavy vignette (edges + corners pull in warm brown)
     const rg = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.30, W * 0.5, H * 0.5, W * 0.92);
     rg.addColorStop(0, 'rgba(30, 18, 12, 0)');
-    rg.addColorStop(0.72, 'rgba(30, 18, 12, 0.14)');
-    rg.addColorStop(1, 'rgba(26, 14, 10, 0.52)');
+    rg.addColorStop(0.72, 'rgba(30, 18, 12, 0.10)');
+    rg.addColorStop(1, 'rgba(26, 14, 10, 0.42)');
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, W, H);
     const lg = ctx.createLinearGradient(0, 0, 0, H);
-    lg.addColorStop(0, 'rgba(28, 18, 14, 0.20)');
+    lg.addColorStop(0, 'rgba(28, 18, 14, 0.14)');
     lg.addColorStop(0.22, 'rgba(28, 18, 14, 0)');
     lg.addColorStop(0.85, 'rgba(28, 18, 14, 0)');
     lg.addColorStop(1, 'rgba(28, 18, 14, 0.30)');
@@ -279,6 +280,13 @@
   }
 
   // ---- bold-outline toon primitives ------------------------------------------
+  function lum6(hex) {
+    let c = hex.replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    const num = parseInt(c, 16);
+    return ((num >> 16) & 255) * 0.299 + ((num >> 8) & 255) * 0.587 + (num & 255) * 0.114;
+  }
+  let hatchSeed7 = 9;
   // V6 PAPER-CUTOUT EDGE: reference cutouts are paper pieces glued on paper —
   // every shape shows a pale rim between the fill and the dark contour.
   // Global flag setPaperEdge(true); per-call opt-out opts.paperEdge=false.
@@ -290,17 +298,59 @@
     pathFn(ctx);
     ctx.fillStyle = fill;
     ctx.fill();
+    // V7 PAPER CRAFT: crayon scribble hatch INSIDE the fill (Namang-style:
+    // shapes show hand-hatched texture, never flat digital color).
+    // NOTE: this Chromium build loses the current path across save/restore —
+    // so we REBUILD the path before EVERY stroke below.
+    const hatchOn = (opts.hatch !== false && PAPER_EDGE && opts.outline !== false) || opts.hatch === true;
+    if (hatchOn) {
+      let hsh7 = 0;
+      if (typeof fill === 'string') for (let i = 0; i < fill.length; i++) hsh7 = (hsh7 * 31 + fill.charCodeAt(i)) >>> 0;
+      ctx.save();
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.clip();
+      const lb7 = typeof fill === 'string' && fill[0] === '#' ? lum6(fill) : 160;
+      const hc7 = lb7 > 150 ? 'rgba(46, 36, 30, 0.09)' : 'rgba(255, 250, 238, 0.11)';
+      const hr7 = mulberry32((hsh7 ^ 0x9e37) >>> 0);
+      ctx.strokeStyle = hc7;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const x07 = -320 + hr7() * 640, y07 = -320 + hr7() * 640;
+        const len7 = 120 + hr7() * 220;
+        const ang7 = (0.60 + (hr7() - 0.5) * 0.26) * Math.PI;
+        ctx.lineWidth = 2.4 + hr7() * 2.0;
+        ctx.beginPath();
+        ctx.moveTo(x07, y07);
+        ctx.quadraticCurveTo(x07 + Math.cos(ang7) * len7 * 0.5, y07 + Math.sin(ang7) * len7 * 0.5 + (hr7() - 0.5) * 18, x07 + Math.cos(ang7) * len7, y07 + Math.sin(ang7) * len7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (opts.paperEdge === true || (PAPER_EDGE && opts.paperEdge !== false && opts.outline !== false)) {
+      ctx.beginPath();
+      pathFn(ctx);
       ctx.strokeStyle = opts.paperEdgeColor || 'rgba(250, 246, 235, 0.85)';
       ctx.lineWidth = (opts.outlineW || 3.2) + 4.2;
       ctx.lineJoin = 'round';
       ctx.stroke();
     }
     if (opts.outline !== false) {
+      ctx.beginPath();
+      pathFn(ctx);
       ctx.strokeStyle = opts.outlineColor || OUTLINE;
       ctx.lineWidth = opts.outlineW || 3.2;
       ctx.lineJoin = 'round';
       ctx.stroke();
+      // V7 hand-traced wobble: second slightly-offset pass = drawn-by-hand line
+      ctx.save();
+      ctx.translate(1.0, -0.7);
+      ctx.globalAlpha = 0.30;
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.lineWidth = (opts.outlineW || 3.2) * 0.6;
+      ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -383,7 +433,10 @@
     const pantsColor = cfg.pantsColor || '#3A3348';
     const shoeColor = cfg.shoeColor || '#26222E';
     const iris = cfg.iris || '#5E7E96';
-    const hairstyle = cfg.hairstyle || 'elon';
+    let hairstyle = cfg.hairstyle || 'elon';
+    // V7 LIKENESS: signature hair of the real person (only for adult styles)
+    if (cfg.likeness === 'elon' && (!cfg.hairstyle || cfg.hairstyle === 'elon' || cfg.hairstyle === 'short')) hairstyle = 'quiff';
+    if (cfg.likeness === 'buffett' && (!cfg.hairstyle || cfg.hairstyle === 'short' || cfg.hairstyle === 'elon')) hairstyle = 'fringe';
     const top = cfg.top || 'tee';
     const seed = cfg.seed ?? 1;
 
@@ -555,6 +608,7 @@
 
     // ---- head ----
     ctx.save();
+    let stubble7 = false;
     const hy = -SK.head;
     if (pose.headTilt) {
       ctx.translate(0, hy + SK.headR);
@@ -651,6 +705,53 @@
       ctx.moveTo(SK.headR * 0.3, hy - SK.headR * 0.7);
       ctx.quadraticCurveTo(SK.headR * 0.42, hy - SK.headR * 0.86, SK.headR * 0.56, hy - SK.headR * 0.82);
       ctx.stroke();
+    } else if (hairstyle === 'quiff') {
+      // V7.8 ELON: skull-following crescent (two arcs — no beret corners):
+      // outer arc along the skull top, inner arc = high smooth hairline,
+      // temple points, swept strand lines.
+      ctx.beginPath();
+      ctx.arc(0, hy + SK.headR * 0.12, SK.headR * 1.05, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.arc(0, hy + SK.headR * 0.34, SK.headR * 0.60, Math.PI * 1.92, Math.PI * 1.08, true);
+      ctx.closePath();
+      ctx.fillStyle = hair;
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = adjustHex(hair, 36);
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(-SK.headR * 0.44, hy - SK.headR * 0.60);
+      ctx.quadraticCurveTo(SK.headR * 0.02, hy - SK.headR * 1.30, SK.headR * 0.62, hy - SK.headR * 0.58);
+      ctx.quadraticCurveTo(SK.headR * 0.82, hy - SK.headR * 0.42, SK.headR * 0.86, hy - SK.headR * 0.10);
+      ctx.stroke();
+      ctx.strokeStyle = adjustHex(hair, -30);
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-SK.headR * 0.24, hy - SK.headR * 0.56);
+      ctx.quadraticCurveTo(SK.headR * 0.26, hy - SK.headR * 0.68, SK.headR * 0.62, hy - SK.headR * 0.36);
+      ctx.stroke();
+    } else if (hairstyle === 'fringe') {
+      // V7.1 BUFFETT: bald crown + SMALL silver fringes above ears + nape wisp
+      for (const side of [-1, 1]) {
+        toonFill(ctx, (c) => {
+          c.moveTo(side * (SK.headR + 2), hy + SK.headR * 0.02);
+          c.quadraticCurveTo(side * (SK.headR + 7), hy + SK.headR * 0.20, side * SK.headR * 0.84, hy + SK.headR * 0.44);
+          c.quadraticCurveTo(side * SK.headR * 0.78, hy + SK.headR * 0.22, side * SK.headR * 0.80, hy - SK.headR * 0.02);
+          c.closePath();
+        }, hair, { outlineW: 2.2, paperEdge: false });
+      }
+      ctx.strokeStyle = adjustHex(hair, -12);
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 10, hy + SK.headR * 0.64);
+        ctx.quadraticCurveTo(i * 12, hy + SK.headR * 0.80, i * 13, hy + SK.headR * 0.92);
+        ctx.stroke();
+      }
     } else if (hairstyle === 'short') {
       toonFill(ctx, (c) => {
         c.moveTo(-SK.headR - 1, hy - 6);
@@ -662,9 +763,99 @@
       }, hair);
     }
 
-    // ---- eyes: white almond + colored iris + pupil + highlight ----
+    // ---- V8.1 customFace HOOK (AI-designed characters) ----
+    // Any AI can design ANY character without editing the engine:
+    // scene cfg = { likeness:'custom', customFace: (ctx, F) => { ...drawing code... } }
+    // F = { hy, eyY, ER, headR, hair, skin, OUTLINE, ell, toonFill, adjustHex, cfg, pose }
+    // Draw order slot = between hair and eyes. Defaults stay off via likeness:'custom'.
+    if (typeof cfg.customFace === 'function') {
+      try {
+        cfg.customFace(ctx, {
+          hy, eyY, ER, headR: SK.headR,
+          hair, skin: cfg.skin, OUTLINE,
+          ell, toonFill, adjustHex,
+          cfg, pose, t,
+        });
+      } catch (e) { /* fail soft — never break the reel */ }
+    }
+    // ---- V7 LIKENESS FACE (drawn AFTER hair, BEFORE eyes/brows) ----
     const eyY = hy - 2;
     const ER = SK.headR; // proportional face scale
+    if (cfg.likeness === 'elon') {
+      // straight LOW thick brows (his signature heavy brow)
+      ctx.strokeStyle = adjustHex(hair, -14);
+      ctx.lineWidth = 7.0;
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        const ex = side * ER * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(ex - side * ER * 0.14, eyY - ER * 0.24);
+        ctx.quadraticCurveTo(ex, eyY - ER * 0.28 - (pose.browLift ?? 0) * 2.2, ex + side * ER * 0.14, eyY - ER * 0.24);
+        ctx.stroke();
+      }
+      // hooded narrow eyes: subtle lid crease only (no heavy fold)
+      ctx.strokeStyle = 'rgba(46, 38, 52, 0.40)';
+      ctx.lineWidth = 2.0;
+      for (const side of [-1, 1]) {
+        const ex = side * ER * 0.30;
+        ctx.beginPath();
+        ctx.arc(ex, eyY + ER * 0.10, ER * 0.24, Math.PI * 1.16, Math.PI * 1.78);
+        ctx.stroke();
+      }
+      // jaw stubble is drawn later (cfg.stubble) — widen chin patch flag
+      stubble7 = true;
+    }
+    if (cfg.likeness === 'buffett') {
+      // silver short brows (over glasses)
+      ctx.strokeStyle = adjustHex(hair, -16);
+      ctx.lineWidth = 8.0;
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        const ex = side * ER * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(ex - side * ER * 0.17, eyY - ER * 0.24);
+        ctx.quadraticCurveTo(ex, eyY - ER * 0.30 - (pose.browLift ?? 0) * 2.2, ex + side * ER * 0.17, eyY - ER * 0.235);
+        ctx.stroke();
+      }
+      // BIG round glasses with silver rims + lens tint
+      ctx.save();
+      for (const side of [-1, 1]) {
+        const gx = side * ER * 0.335;
+        rr(ctx, gx - ER * 0.25, eyY - ER * 0.225, ER * 0.50, ER * 0.44, ER * 0.17);
+        ctx.fillStyle = 'rgba(226, 234, 240, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = '#98928A';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#98928A';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-ER * 0.075, eyY - ER * 0.10); ctx.lineTo(ER * 0.075, eyY - ER * 0.10);
+      ctx.moveTo(-ER * 0.57, eyY - ER * 0.08); ctx.lineTo(-SK.headR - 1, eyY - ER * 0.05);
+      ctx.moveTo(ER * 0.57, eyY - ER * 0.08); ctx.lineTo(SK.headR + 1, eyY - ER * 0.05);
+      ctx.stroke();
+      ctx.restore();
+      // bulb nose
+      ctx.fillStyle = 'rgba(224, 148, 122, 0.34)';
+      ell(ctx, 0, eyY + ER * 0.335, ER * 0.165, ER * 0.135);
+      ctx.fill();
+      // rosy cheeks
+      ctx.fillStyle = 'rgba(222, 118, 96, 0.30)';
+      for (const side of [-1, 1]) {
+        ell(ctx, side * ER * 0.52, eyY + ER * 0.27, ER * 0.19, ER * 0.13);
+        ctx.fill();
+      }
+      // smile creases at mouth corners
+      ctx.strokeStyle = 'rgba(110, 72, 54, 0.34)';
+      ctx.lineWidth = 2.0;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(side * ER * 0.44, eyY + ER * 0.50, ER * 0.10, side > 0 ? Math.PI * 1.3 : Math.PI * 1.7, side > 0 ? Math.PI * 1.7 : Math.PI * 2.3);
+        ctx.stroke();
+      }
+    }
+    // ---- eyes: white almond + colored iris + pupil + highlight ----
     for (const side of [-1, 1]) {
       const ex = side * ER * 0.30;
       if (blink) {
@@ -677,7 +868,8 @@
         ctx.stroke();
       } else {
         ctx.fillStyle = '#FFFFFF';
-        ell(ctx, ex, eyY, ER * 0.235, ER * 0.275);
+        const eS7 = cfg.likeness ? 0.90 : 1;
+        ell(ctx, ex, eyY, ER * 0.235 * eS7, ER * 0.275 * eS7);
         ctx.fill();
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 2.8;
@@ -696,14 +888,18 @@
         ctx.beginPath();
         ctx.arc(px - ER * 0.045, py - ER * 0.055, ER * 0.042, 0, Math.PI * 2);
         ctx.fill();
-        // upper lid
-        ctx.strokeStyle = 'rgba(46, 38, 52, 0.65)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(ex, eyY + 3, ER * 0.245, Math.PI * 1.18, Math.PI * 1.82);
-        ctx.stroke();
+        // upper lid (skipped for likeness faces — they draw their own)
+        if (cfg.likeness !== 'elon' && cfg.likeness !== 'buffett') {
+          ctx.strokeStyle = 'rgba(46, 38, 52, 0.65)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(ex, eyY + 3, ER * 0.245, Math.PI * 1.18, Math.PI * 1.82);
+          ctx.stroke();
+        }
       }
-      // brows — tapered, hair colored, mood-angled
+      // brows — tapered, hair colored, mood-angled (v7: skipped when likeness
+      // provides its own signature brows)
+      if (cfg.likeness !== 'elon' && cfg.likeness !== 'buffett') {
       const B = {
         neutral: [-13, -12, -13], happy: [-12, -16, -12], laugh: [-11, -17, -11],
         sad: [-9, -14, -17], cry: [-8, -14, -17], shock: [-16, -22, -16],
@@ -717,6 +913,7 @@
       ctx.moveTo(ex - side * ER * 0.20, eyY + B[0]);
       ctx.quadraticCurveTo(ex, eyY + B[1] - (pose.browLift ?? 0), ex + side * ER * 0.20, eyY + B[2]);
       ctx.stroke();
+      }
     }
 
     // painted blush cheeks + forehead/nose highlight (soft pastel)
@@ -726,7 +923,7 @@
       ctx.fill();
     }
     ctx.fillStyle = 'rgba(255, 244, 220, 0.22)';
-    ell(ctx, -ER * 0.12, hy - ER * 0.42, ER * 0.34, ER * 0.20, -0.2);
+    ell(ctx, -ER * 0.12, hy - ER * 0.28, ER * 0.34, ER * 0.20, -0.2);
     ctx.fill();
     ell(ctx, ER * 0.14, eyY + ER * 0.34, ER * 0.16, ER * 0.10);
     ctx.fill();
@@ -743,22 +940,34 @@
     ctx.arc(1, hy + 18, 2.1, 0.1, Math.PI - 0.2);
     ctx.stroke();
 
-    // stubble (adults)
+    // stubble (adults) — V7: jaw-arc pattern for Elon likeness
     if (cfg.stubble) {
-      ctx.fillStyle = 'rgba(46, 38, 52, 0.26)';
       const sr = mulberry32(seed * 13 + 5);
-      for (let i = 0; i < 46; i++) {
-        const bx = (sr() - 0.5) * (SK.headR * 1.7);
-        const by = hy + SK.headR * 0.42 + sr() * (SK.headR * 0.5);
-        if (Math.abs(bx) < 10 && by < hy + SK.headR * 0.62) continue;
+      ctx.fillStyle = 'rgba(46, 38, 52, 0.26)';
+      const jawArc = cfg.likeness === 'elon' || stubble7;
+      const dots = jawArc ? 64 : 46;
+      for (let i = 0; i < dots; i++) {
+        let bx, by;
+        if (jawArc) {
+          // follow jaw curve: dense on chin + along jawline
+          const a = (sr() - 0.5) * Math.PI * 0.9;
+          const rr7 = SK.headR * (0.78 + sr() * 0.20);
+          bx = Math.sin(a) * rr7;
+          by = hy + SK.headR * 0.30 + Math.cos(a) * rr7 * 0.72;
+          if (Math.abs(bx) < SK.headR * 0.16 && by < hy + SK.headR * 0.58) continue;
+        } else {
+          bx = (sr() - 0.5) * (SK.headR * 1.7);
+          by = hy + SK.headR * 0.42 + sr() * (SK.headR * 0.5);
+          if (Math.abs(bx) < 10 && by < hy + SK.headR * 0.62) continue;
+        }
         ctx.beginPath();
         ctx.arc(bx, by, 1.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // glasses
-    if (cfg.glasses) {
+    // glasses (v7: default frames skipped when likeness draws its own)
+    if (cfg.glasses && cfg.likeness !== 'buffett') {
       ctx.strokeStyle = OUTLINE;
       ctx.lineWidth = 2.6;
       for (const side of [-1, 1]) {
@@ -777,6 +986,47 @@
     const MW = SK.headR * 0.30;
     ctx.lineCap = 'round';
     const LIP = cfg.lips || 'rgba(150, 74, 62, 0.9)';
+    // ---- V7 LIKENESS MOUTHS (before the mood chain; gate the chain) ----
+    let mouth7 = false;
+    if (cfg.likeness === 'elon' && (mood === 'neutral' || mood === 'determined' || mood === 'happy')) {
+      mouth7 = true;
+      const mw7 = SK.headR * 0.30;
+      ctx.strokeStyle = 'rgba(158, 96, 88, 0.85)';
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-mw7, my + 0.5);
+      ctx.quadraticCurveTo(-mw7 * 0.5, my - 2.4, -2, my - 1.2);
+      ctx.quadraticCurveTo(0, my - 0.4, 2, my - 1.2);
+      ctx.quadraticCurveTo(mw7 * 0.5, my - 2.4, mw7, my + 0.5);
+      ctx.quadraticCurveTo(mw7 * 0.42, my + 5.6, 0, my + 6.2);
+      ctx.quadraticCurveTo(-mw7 * 0.42, my + 5.6, -mw7, my + 0.5);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(168, 100, 94, 0.26)';
+      ctx.beginPath();
+      ell(ctx, 0, my + 4.2, mw7 * 0.62, 3.2);
+      ctx.fill();
+    }
+    if (cfg.likeness === 'buffett' && (mood === 'happy' || mood === 'laugh')) {
+      mouth7 = true;
+      const mw7 = SK.headR * 0.34;
+      toonFill(ctx, (c) => {
+        c.moveTo(-mw7, my);
+        c.quadraticCurveTo(0, my - 5, mw7, my);
+        c.quadraticCurveTo(mw7 * 0.8, my + 11, 0, my + 12);
+        c.quadraticCurveTo(-mw7 * 0.8, my + 11, -mw7, my);
+        c.closePath();
+      }, '#7A2A2E', { outlineW: 2.6 });
+      toonFill(ctx, (c) => {
+        c.moveTo(-mw7 * 0.80, my - 0.5);
+        c.quadraticCurveTo(0, my - 3.8, mw7 * 0.80, my - 0.5);
+        c.lineTo(mw7 * 0.70, my + 3.0);
+        c.quadraticCurveTo(0, my + 1.0, -mw7 * 0.70, my + 3.0);
+        c.closePath();
+      }, '#FFFFFF', { outlineW: 1.8 });
+    }
+    // ---- mood mouth chain (skipped when likeness mouth drew) ----
+    if (!mouth7) {
     if (mood === 'laugh') {
       toonFill(ctx, (c) => {
         c.moveTo(-MW, my - 2);
@@ -858,6 +1108,7 @@
       ctx.quadraticCurveTo(0, my + 4, MW * 0.6, my + 1);
       ctx.stroke();
     }
+    } // end mouth7 gate
 
     // cry tears
     if (mood === 'cry') {
