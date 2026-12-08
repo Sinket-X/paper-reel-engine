@@ -1562,6 +1562,7 @@
         fontSize: opts.fontSize ?? 46,
         tilt: opts.tilt ?? -1.6,
         h: opts.titleH ?? 94,
+        minW: opts.minW,
       });
     }
     if (opts.part !== undefined && opts.part !== null) {
@@ -4366,6 +4367,899 @@
     for (const p of posters) drawPinnedPoster(ctx, p);
   }
 
+
+  // ============================================================================
+  // V10 LIVING CHARACTER & EMOTION ENGINE
+  // Decoded frame-by-frame from high-emotion animated reels (Oggy/Jack, Shinchan,
+  // real-life biopics). Empowers AI agents to build BESPOKE living characters
+  // (humans, animals, cartoon icons, insects, historical figures) with genuine
+  // breathing, blinking, squash-stretch, emotion morphing, comic FX & blurred
+  // multi-plane interiors — NEVER generic lifeless template dolls!
+  // ============================================================================
+
+  // Smooth keyframe evaluator for acting INSIDE a single shot:
+  //   emotionTrack(lt, [
+  //     { t: 0.0, mood: 'smug', mouthOpen: 0, browAng: 0.1, blush: 0, armL: -18 },
+  //     { t: 1.1, mood: 'shout', mouthOpen: 1, browAng: 0.85, blush: 0, armL: 110 },
+  //   ])
+  function emotionTrack(lt, keyframes = []) {
+    if (!keyframes.length) return {};
+    if (lt <= keyframes[0].t) return { ...keyframes[0] };
+    const last = keyframes[keyframes.length - 1];
+    if (lt >= last.t) return { ...last };
+    for (let i = 0; i < keyframes.length - 1; i++) {
+      const a = keyframes[i], b = keyframes[i + 1];
+      if (lt >= a.t && lt <= b.t) {
+        const raw = (lt - a.t) / Math.max(0.0001, b.t - a.t);
+        const q = easeInOutCubic(Math.max(0, Math.min(1, raw)));
+        const out = { ...a };
+        for (const k of Object.keys(b)) {
+          if (k === 't') continue;
+          const va = a[k], vb = b[k];
+          if (typeof va === 'number' && typeof vb === 'number') {
+            out[k] = va + (vb - va) * q;
+          } else {
+            out[k] = q < 0.5 ? (va !== undefined ? va : vb) : vb;
+          }
+        }
+        return out;
+      }
+    }
+    return { ...last };
+  }
+
+  // V10 Felt / Soft Watercolor Paper-Cutout Primitive (exact Oggy/Jack tactile material!):
+  // Soft shaded fill + fine watercolor/felt tooth + optional gentle lift shadow + whisper-soft edge (NO harsh thick black border unless requested).
+  function softCutout(ctx, pathFn, fill, opts = {}) {
+    ctx.save();
+    if (opts.shadow) {
+      ctx.save();
+      ctx.shadowColor = opts.shadowColor || 'rgba(20, 14, 10, 0.28)';
+      ctx.shadowBlur = opts.shadowBlur ?? 10;
+      ctx.shadowOffsetX = opts.shadowX ?? 2;
+      ctx.shadowOffsetY = opts.shadowY ?? 5;
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+
+    // Interior soft shading + felt-paper highlight/depth
+    ctx.save();
+    ctx.beginPath();
+    pathFn(ctx);
+    ctx.clip();
+    const shadeA = opts.shadeAlpha ?? 0.16;
+    const sg = ctx.createRadialGradient(-30, -60, 12, 0, 20, opts.shadeR ?? 180);
+    sg.addColorStop(0, 'rgba(255, 252, 242, 0.14)');
+    sg.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+    sg.addColorStop(1, `rgba(32, 20, 12, ${shadeA})`);
+    ctx.fillStyle = sg;
+    ctx.fillRect(-520, -520, 1040, 1040);
+    ctx.restore();
+
+    // Subtle deckle paper rim or crisp thin ink contour (opt-in outlineW)
+    if (opts.rim !== false) {
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.strokeStyle = opts.rimColor || 'rgba(255, 250, 240, 0.34)';
+      ctx.lineWidth = opts.rimW ?? 1.8;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+    if (opts.outlineW && opts.outlineW > 0) {
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.strokeStyle = opts.outlineColor || '#2B211B';
+      ctx.lineWidth = opts.outlineW;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // V10 Living Character Rig Wrapper:
+  // Wraps ANY bespoke character painter in organic breathing, 10fps stop-motion paper boil,
+  // squash-and-stretch impulse, ground shadow, walk bounce & tilt!
+  function livingRig(ctx, opts = {}, t = 0, drawFn) {
+    const x = opts.x ?? W * 0.5;
+    const y = opts.y ?? 880;
+    const sc = opts.scale ?? 1.0;
+    const flipX = opts.flipX ? -1 : 1;
+    const seed = opts.seed ?? 17;
+    const breathAmp = opts.breathAmp ?? 0.018;
+    const breathSpeed = opts.breathSpeed ?? 2.8;
+    const breath = Math.sin(t * breathSpeed + seed) * breathAmp;
+    const squash = opts.squash ?? 0; // positive = wide squash, negative = tall stretch
+    const sx = (1 + squash * 0.14 - breath * 0.45) * sc * flipX;
+    const sy = (1 - squash * 0.14 + breath) * sc;
+
+    const bounce = opts.walk
+      ? Math.abs(Math.sin(t * (opts.walkSpeed ?? 7.2) + seed)) * (opts.walkAmp ?? 8)
+      : opts.hop
+        ? Math.abs(Math.sin(t * 8.5 + seed)) * 14
+        : 0;
+
+    // Subtle 10fps stop-motion paper cutout micro-boil
+    const qt = Math.floor(t * 10);
+    const jr = mulberry32(seed * 887 + qt * 17);
+    const jx = (jr() - 0.5) * (opts.jitter ?? 1.4);
+    const jy = (jr() - 0.5) * (opts.jitter ?? 1.2);
+
+    ctx.save();
+    ctx.translate(x + jx, y + jy - bounce * sc);
+
+    if (opts.shadow !== false) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(22, 14, 10, 0.24)';
+      ell(ctx, 0, 4, (opts.shadowW ?? 74) * sc, (opts.shadowH ?? 14) * sc);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (opts.tilt) ctx.rotate(rad(opts.tilt));
+    ctx.scale(sx, sy);
+
+    const blinkPhase = (t * 0.34 + seed * 0.63) % 1;
+    const blink = !!opts.eyesClosed || (blinkPhase > 0.935 && blinkPhase < 0.985);
+    const rigState = { t, breath, blink, bounce, seed };
+    if (typeof drawFn === 'function') drawFn(ctx, rigState);
+    ctx.restore();
+  }
+
+  // Universal Expressive Living Eyes (supports heavyLid, guilty, angry, happy, wide, anime, mismatched)
+  function drawExpressiveEyes(ctx, opts = {}, t = 0) {
+    const cx = opts.x ?? 0, cy = opts.y ?? 0;
+    const sep = opts.sep ?? 22;
+    const rx = opts.rx ?? 14, ry = opts.ry ?? 16;
+    const style = opts.style || 'heavyLid';
+    const lookX = (opts.lookX ?? 0) * (rx * 0.28);
+    const lookY = (opts.lookY ?? 0) * (ry * 0.26);
+    const blink = !!opts.blink;
+    const colors = opts.scleraColors || ['#FFFFFF', '#FFFFFF'];
+    const lidColor = opts.lidColor || '#4C5834';
+    const pupilR = opts.pupilR ?? Math.max(3.6, rx * 0.34);
+
+    ctx.save();
+    for (let idx = 0; idx < 2; idx++) {
+      const s = idx === 0 ? -1 : 1;
+      const ex = cx + s * sep;
+      const ey = cy;
+      if (blink || style === 'closed') {
+        ctx.strokeStyle = '#241B16';
+        ctx.lineWidth = 3.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ex, ey, rx * 0.85, Math.PI * 0.15, Math.PI * 0.85);
+        ctx.stroke();
+        continue;
+      }
+      if (style === 'happy' || style === 'laugh') {
+        ctx.strokeStyle = '#241B16';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ex, ey + ry * 0.25, rx * 0.88, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+        continue;
+      }
+
+      // Sclera oval
+      ctx.save();
+      ctx.beginPath();
+      ell(ctx, ex, ey, rx, ry);
+      ctx.fillStyle = colors[idx] || '#FFFFFF';
+      ctx.fill();
+      ctx.clip();
+
+      // Pupil + white catchlight sparkle
+      ctx.fillStyle = opts.pupilColor || '#1C1614';
+      ctx.beginPath();
+      ctx.arc(ex + lookX, ey + lookY, pupilR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(ex + lookX - pupilR * 0.35, ey + lookY - pupilR * 0.35, pupilR * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expressive upper eyelid drop (heavyLid / guilty / angry / sleepy!)
+      if (style === 'heavyLid' || style === 'sleepy' || style === 'guilty' || style === 'angry') {
+        const drop = style === 'sleepy' ? 0.55 : style === 'guilty' ? 0.44 : style === 'angry' ? 0.38 : 0.42;
+        const slope = style === 'guilty' ? -s * 8 : style === 'angry' ? s * 11 : 0;
+        ctx.fillStyle = lidColor;
+        ctx.beginPath();
+        ctx.moveTo(ex - rx - 4, ey - ry - 4);
+        ctx.lineTo(ex + rx + 4, ey - ry - 4);
+        ctx.lineTo(ex + rx + 4, ey - ry + ry * 2 * drop + slope);
+        ctx.lineTo(ex - rx - 4, ey - ry + ry * 2 * drop - slope);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#241B16';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ex - rx - 2, ey - ry + ry * 2 * drop - slope);
+        ctx.lineTo(ex + rx + 2, ey - ry + ry * 2 * drop + slope);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Outer eye contour
+      ctx.strokeStyle = '#2A201A';
+      ctx.lineWidth = 2.0;
+      ell(ctx, ex, ey, rx, ry);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Universal Expressive Living Mouth (smirk, shout, bigGrin, sadFrown, fangFrown, shySmile, laugh, talk)
+  function drawExpressiveMouth(ctx, opts = {}, t = 0) {
+    const cx = opts.x ?? 0, cy = opts.y ?? 0;
+    const w = opts.w ?? 36, h = opts.h ?? 22;
+    const mood = opts.mood || 'smirk';
+    const talkAmp = opts.talk ? (0.35 + Math.abs(Math.sin(t * 15)) * 0.65) : (opts.open ?? 1);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = '#2A1E18';
+    ctx.lineWidth = opts.lineWidth ?? 2.8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (mood === 'shout' || mood === 'angry') {
+      const mh = Math.max(12, h * 1.15 * talkAmp);
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.72, mh * 0.45);
+      ctx.quadraticCurveTo(-w * 0.78, -mh * 0.72, 0, -mh * 0.72);
+      ctx.quadraticCurveTo(w * 0.78, -mh * 0.72, w * 0.72, mh * 0.45);
+      ctx.quadraticCurveTo(0, mh * 0.72, -w * 0.72, mh * 0.45);
+      ctx.closePath();
+      ctx.fillStyle = '#8C2F3E';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // Upper teeth strip + pink tongue
+      ctx.fillStyle = '#FAF8F2';
+      ctx.fillRect(-w, -mh * 0.76, w * 2, mh * 0.36);
+      ctx.fillStyle = '#EA8594';
+      ell(ctx, 0, mh * 0.46, w * 0.56, mh * 0.38);
+      ctx.fill();
+      ctx.restore();
+      ctx.stroke();
+    } else if (mood === 'bigGrin') {
+      // Wide manic toothy grin (Jack proud inventor smile!)
+      ctx.beginPath();
+      ctx.moveTo(-w, -4);
+      ctx.quadraticCurveTo(0, 2, w, -4);
+      ctx.quadraticCurveTo(w * 0.9, h * 1.1, 0, h * 1.15);
+      ctx.quadraticCurveTo(-w * 0.9, h * 1.1, -w, -4);
+      ctx.closePath();
+      ctx.fillStyle = '#FAF8F2';
+      ctx.fill();
+      ctx.stroke();
+      // Vertical tooth dividers
+      ctx.lineWidth = 1.6;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * (w * 0.3), -2);
+        ctx.lineTo(i * (w * 0.28), h * 0.96);
+        ctx.stroke();
+      }
+    } else if (mood === 'laugh' || mood === 'joy') {
+      const mh = h * 1.25 * talkAmp;
+      ctx.beginPath();
+      ctx.moveTo(-w, -6);
+      ctx.quadraticCurveTo(0, 6, w, -6);
+      ctx.quadraticCurveTo(w * 0.85, mh, 0, mh);
+      ctx.quadraticCurveTo(-w * 0.85, mh, -w, -6);
+      ctx.closePath();
+      ctx.fillStyle = '#7E2846';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#F07E98';
+      ell(ctx, 0, mh * 0.78, w * 0.58, mh * 0.45);
+      ctx.fill();
+      if (opts.fangs) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.moveTo(-w * 0.62, -2); ctx.lineTo(-w * 0.54, 10); ctx.lineTo(-w * 0.46, -1); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(w * 0.62, -2); ctx.lineTo(w * 0.54, 10); ctx.lineTo(w * 0.46, -1); ctx.fill();
+      }
+      ctx.restore();
+      ctx.stroke();
+    } else if (mood === 'fangFrown' || mood === 'sadFrown' || mood === 'guilty') {
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.65, 8);
+      ctx.quadraticCurveTo(0, -10, w * 0.65, 8);
+      ctx.stroke();
+      if (mood === 'fangFrown' || opts.fangs) {
+        ctx.fillStyle = '#FAF8F2';
+        ctx.lineWidth = 1.6;
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(s * w * 0.28, 2);
+          ctx.lineTo(s * w * 0.20, 12);
+          ctx.lineTo(s * w * 0.14, 1);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+      }
+    } else if (mood === 'shySmile' || mood === 'smile') {
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.68, -2);
+      ctx.quadraticCurveTo(0, 14, w * 0.68, -2);
+      ctx.stroke();
+      if (opts.fangs) {
+        ctx.fillStyle = '#FAF8F2';
+        ctx.lineWidth = 1.5;
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(s * w * 0.26, 4);
+          ctx.lineTo(s * w * 0.20, 12);
+          ctx.lineTo(s * w * 0.14, 5);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+      }
+    } else {
+      // Confident smirk / calm closed smile
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.66, -1);
+      ctx.quadraticCurveTo(0, 10, w * 0.68, -4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // V10 Comic Acting FX: explosion burst, anger spark, diagonal blush hatch (///), sweat drop, zzz
+  function drawComicFX(ctx, kind, x, y, t = 0, opts = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    const sc = opts.scale ?? 1.0;
+    ctx.scale(sc, sc);
+
+    if (kind === 'explosion') {
+      const p = Math.max(0, Math.min(1, opts.prog ?? ((t * 1.4) % 1)));
+      const puffScale = 0.55 + Math.sin(p * Math.PI) * 0.65;
+      // Layered translucent white/grey smoke puffs (r2_07_kitchen_checker.png!)
+      const puffs = [[-48, -22, 48], [32, -34, 44], [52, 16, 42], [-22, 26, 44], [0, -6, 54]];
+      for (let i = 0; i < puffs.length; i++) {
+        const [px, py, pr] = puffs[i];
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(246, 244, 238, 0.80)' : 'rgba(196, 198, 206, 0.72)';
+        ctx.beginPath();
+        ctx.arc(px * puffScale, py * puffScale, pr * puffScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Crisp yellow starburst impact rays!
+      ctx.strokeStyle = '#FCE23B';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + 0.12;
+        const r0 = 26 * puffScale;
+        const r1 = (94 + (i % 2) * 32) * puffScale;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.stroke();
+      }
+    } else if (kind === 'angerSpark') {
+      const rot = Math.sin(t * 12) * 0.18;
+      ctx.rotate(rot);
+      ctx.strokeStyle = '#E63B2E';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(4, -14); ctx.quadraticCurveTo(4, -5, 14, -5);
+        ctx.stroke();
+      }
+    } else if (kind === 'blushHatch') {
+      // Iconic diagonal pink pencil blush strokes (///  ///) from r2_05_night_medicine.png!
+      const alpha = opts.alpha ?? 0.65;
+      const spread = opts.spread ?? 68;
+      ctx.strokeStyle = `rgba(236, 108, 126, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      for (const s of [-1, 1]) {
+        const bx = s * spread;
+        ctx.fillStyle = `rgba(244, 134, 148, ${(alpha * 0.32).toFixed(2)})`;
+        ell(ctx, bx, 0, 22, 12);
+        ctx.fill();
+        for (let k = -1; k <= 1; k++) {
+          ctx.beginPath();
+          ctx.moveTo(bx + k * 9 - 4, 8);
+          ctx.lineTo(bx + k * 9 + 4, -8);
+          ctx.stroke();
+        }
+      }
+    } else if (kind === 'sweatDrop') {
+      const bob = Math.sin(t * 7) * 3;
+      softCutout(ctx, (c) => {
+        c.moveTo(0, -16 + bob);
+        c.quadraticCurveTo(13, 4 + bob, 0, 14 + bob);
+        c.quadraticCurveTo(-13, 4 + bob, 0, -16 + bob);
+        c.closePath();
+      }, '#E6F5FF', { outlineW: 2.0, outlineColor: '#48627A' });
+    }
+    ctx.restore();
+  }
+
+  // Horizontal Jagged Torn-Paper Wipe UP or DOWN (exact r2_08_torn_up_lawn.png!)
+  function transitionTornWipeY(ctx, canvasA, canvasB, p, dir = 'down') {
+    const q = easeInOutCubic(Math.max(0, Math.min(1, p)));
+    const y = dir === 'down'
+      ? (-45 + q * (H + 90))
+      : (H + 45 - q * (H + 90));
+    const rng = mulberry32(dir === 'down' ? 613 : 619);
+    const seam = [];
+    for (let xx = -16; xx <= W + 16; xx += 12) {
+      seam.push([xx, y + Math.sin(xx * 0.025) * 7 + (rng() - 0.5) * 14]);
+    }
+
+    ctx.drawImage(canvasB, 0, 0);
+
+    ctx.save();
+    ctx.beginPath();
+    if (dir === 'down') {
+      ctx.moveTo(-20, H + 40);
+      for (const [sx, sy] of seam) ctx.lineTo(sx, sy);
+      ctx.lineTo(W + 20, H + 40);
+    } else {
+      ctx.moveTo(-20, -40);
+      for (const [sx, sy] of seam) ctx.lineTo(sx, sy);
+      ctx.lineTo(W + 20, -40);
+    }
+    ctx.closePath();
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(16, 10, 8, 0.42)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = dir === 'down' ? -5 : 5;
+    ctx.fillStyle = '#F7F3EA';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.clip();
+    ctx.drawImage(canvasA, 0, 0);
+    ctx.restore();
+
+    // Crisp white torn deckle paper lip along horizontal rip
+    ctx.save();
+    const lip = dir === 'down' ? -10 : 10;
+    const rng2 = mulberry32(317);
+    ctx.beginPath();
+    for (let i = 0; i < seam.length; i++) {
+      if (i === 0) ctx.moveTo(seam[i][0], seam[i][1]);
+      else ctx.lineTo(seam[i][0], seam[i][1]);
+    }
+    for (let i = seam.length - 1; i >= 0; i--) {
+      ctx.lineTo(seam[i][0], seam[i][1] + lip + (rng2() - 0.5) * 5);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#FAF7F0';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ============================================================================
+  // V10 SOFT-BLURRED INTERIOR & BOKEH DIORAMA KITS (from Oggy/Jack reference!)
+  // ============================================================================
+  function foregroundBokehProp(ctx, opts = {}) {
+    const kind = opts.kind || 'plant';
+    const side = opts.side || 'right';
+    drawDOFLayer(ctx, `fg_bokeh_${kind}_${side}`, 7.5, (b) => {
+      if (kind === 'plant') {
+        const px = side === 'right' ? W - 64 : 64;
+        const py = 860;
+        b.fillStyle = '#3B6CA8';
+        b.fillRect(px - 54, py, 108, 130);
+        b.fillStyle = '#539A3A';
+        for (let i = -2; i <= 2; i++) {
+          b.beginPath();
+          b.ellipse(px + i * 28, py - 46 - Math.abs(i) * 8, 36, 92, i * 0.22, 0, Math.PI * 2);
+          b.fill();
+        }
+      }
+    }, opts.ox ?? 0, opts.oy ?? 0);
+  }
+
+  // 1. Workshop / Inventor Lab Diorama (r2_01_jack_shout.png & r2_06_workshop_cage.png!)
+  function workshopDiorama(ctx, opts = {}, t = 0) {
+    const floorY = opts.floorY ?? 790;
+    const sunbeams = !!opts.sunbeams;
+    drawDOFLayer(ctx, `workshop_bg_${sunbeams ? 1 : 0}`, 4.2, (b) => {
+      // Soft blue-grey plastered workshop wall + concrete floor
+      const wg = b.createLinearGradient(0, 0, 0, floorY);
+      wg.addColorStop(0, '#96A4B0');
+      wg.addColorStop(1, '#B4BEC6');
+      b.fillStyle = wg;
+      b.fillRect(0, 0, W, floorY);
+
+      const fg = b.createLinearGradient(0, floorY, 0, H);
+      fg.addColorStop(0, '#9E9B96');
+      fg.addColorStop(1, '#6C6A68');
+      b.fillStyle = fg;
+      b.fillRect(0, floorY, W, H - floorY);
+
+      // Tan wooden pegboard on upper wall with colorful tools (wrench, pliers, tape!)
+      b.fillStyle = '#C7A972';
+      b.fillRect(34, 24, 435, 200);
+      b.fillStyle = '#C94836'; b.fillRect(72, 42, 24, 118); // red handle tool
+      b.fillStyle = '#4B74B8'; b.fillRect(142, 42, 28, 128); // blue tool
+      b.strokeStyle = '#DFBC3C'; b.lineWidth = 24;
+      b.beginPath(); b.arc(270, 96, 42, 0, Math.PI * 2); b.stroke(); // yellow tape coil
+
+      // Right bright window opening
+      b.fillStyle = '#E8F2F6';
+      b.fillRect(545, 0, 175, 640);
+      b.fillStyle = '#C8E6F2';
+      b.fillRect(545, 490, 175, 150);
+
+      // Red tool chest drawers on left + workbench table
+      b.fillStyle = '#C27E3E';
+      b.fillRect(14, 465, 515, 26);
+      b.fillRect(36, 490, 22, 290);
+      b.fillRect(465, 490, 22, 290);
+      b.fillStyle = '#D94436';
+      b.fillRect(4, 520, 128, 225);
+      b.fillStyle = 'rgba(255,250,240,0.65)';
+      for (let i = 0; i < 4; i++) b.fillRect(42, 550 + i * 50, 52, 8);
+
+      // Colorful spray cans on shelf
+      const cans = ['#E5583C', '#56A8D8', '#68B25E', '#B468CC'];
+      for (let i = 0; i < cans.length; i++) {
+        b.fillStyle = cans[i];
+        b.fillRect(82 + i * 32, 398, 26, 68);
+        b.fillStyle = '#FAF6EE';
+        b.fillRect(84 + i * 32, 412, 22, 16);
+      }
+    }, opts.ox ?? 0, 0);
+
+    // Optional retro inventor gadget console on right (dial gauge + green LED bars + red dome!)
+    if (opts.gadget !== false) {
+      ctx.save();
+      ctx.translate(548, 668);
+      softCutout(ctx, (c) => rr(c, -150, -155, 300, 210, 24), '#D8AD6C', { shadow: true, outlineW: 0 });
+      // Red dome siren on top
+      softCutout(ctx, (c) => rr(c, -22, -238, 44, 84, 6), '#7C7874', { rim: false });
+      softCutout(ctx, (c) => {
+        c.arc(0, -236, 60, Math.PI, Math.PI * 2);
+        c.closePath();
+      }, '#E03B30', { shadow: true, rim: false });
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ell(ctx, -20, -264, 16, 8, -0.3); ctx.fill();
+      // Analog pressure dial
+      softCutout(ctx, (c) => ell(c, -62, -46, 56, 56), '#FAF6EE', { rim: false });
+      ctx.fillStyle = '#3A3432';
+      ell(ctx, -62, -46, 42, 42); ctx.fill();
+      const needleAng = -0.7 + Math.sin(t * 4.5) * 0.55;
+      ctx.strokeStyle = '#E84438'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-62, -46);
+      ctx.lineTo(-62 + Math.cos(needleAng) * 32, -46 + Math.sin(needleAng) * 32);
+      ctx.stroke();
+      // Glowing green battery bars
+      ctx.fillStyle = '#2C2826';
+      rr(ctx, 18, -74, 110, 54, 8); ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = (Math.floor(t * 3) + i) % 4 === 0 ? '#96F468' : '#58DC48';
+        rr(ctx, 28 + i * 32, -62, 24, 30, 4); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Optional bright diagonal morning sunbeams streaming from right window!
+    if (sunbeams) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 252, 240, 0.22)';
+      for (const [x0, w0] of [[680, 96], [560, 62], [470, 38]]) {
+        ctx.beginPath();
+        ctx.moveTo(x0, 0);
+        ctx.lineTo(x0 + w0, 0);
+        ctx.lineTo(x0 - 380 + w0, H * 0.72);
+        ctx.lineTo(x0 - 380, H * 0.72);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // 2. Cozy Patterned Living Room Diorama (r2_02_oggy_livingroom.png & r2_05_night_medicine.png!)
+  function cozyLivingRoomDiorama(ctx, opts = {}, t = 0) {
+    const night = !!opts.night;
+    const floorY = opts.floorY ?? 610;
+    drawDOFLayer(ctx, `living_bg_${night ? 1 : 0}`, 3.6, (b) => {
+      // Sky-blue fish-patterned wallpaper
+      b.fillStyle = night ? '#5A8098' : '#8AD2E6';
+      b.fillRect(0, 0, W, floorY);
+      b.fillStyle = night ? 'rgba(220, 198, 96, 0.38)' : 'rgba(248, 224, 92, 0.65)';
+      for (let row = 42; row < floorY; row += 54) {
+        for (let col = (row % 108 === 0 ? 18 : 54); col < W; col += 74) {
+          b.beginPath(); b.ellipse(col, row, 16, 7, 0, 0, Math.PI * 2); b.fill();
+          b.beginPath(); b.moveTo(col + 14, row); b.lineTo(col + 24, row - 6); b.lineTo(col + 24, row + 6); b.fill();
+        }
+      }
+      // Colorful packed bookshelf on left
+      b.fillStyle = '#9C6234';
+      b.fillRect(16, 265, 162, 355);
+      const bookCols = ['#E54C44', '#56A4E2', '#64B65E', '#F2CC46', '#B864CC', '#F28A42'];
+      for (let shelf = 0; shelf < 4; shelf++) {
+        const sy = 278 + shelf * 84;
+        b.fillStyle = '#7C4B24'; b.fillRect(24, sy + 64, 146, 12);
+        for (let k = 0; k < 6; k++) {
+          b.fillStyle = bookCols[(shelf * 5 + k) % bookCols.length];
+          const bh = 42 + ((shelf + k) % 3) * 10;
+          b.fillRect(28 + k * 23, sy + 64 - bh, 19, bh);
+        }
+      }
+      // Framed sailboat painting + clock
+      b.fillStyle = '#FAF5EA';
+      b.beginPath(); b.arc(110, 68, 36, 0, Math.PI * 2); b.fill();
+      b.strokeStyle = '#38302A'; b.lineWidth = 4;
+      b.beginPath(); b.moveTo(110, 68); b.lineTo(110, 48); b.moveTo(110, 68); b.lineTo(126, 72); b.stroke();
+
+      b.fillStyle = '#C8984C'; b.fillRect(280, 74, 136, 114);
+      b.fillStyle = '#E6F2F6'; b.fillRect(292, 86, 112, 90);
+      b.fillStyle = '#D94A38'; b.beginPath(); b.moveTo(312, 152); b.lineTo(384, 152); b.lineTo(372, 166); b.lineTo(324, 166); b.fill();
+      b.fillStyle = '#FFFFFF'; b.beginPath(); b.moveTo(352, 100); b.lineTo(352, 150); b.lineTo(378, 150); b.fill();
+
+      // Window with blue curtains (day sky or starry night!)
+      b.fillStyle = night ? '#1E2C4A' : '#A6DCF2';
+      b.fillRect(465, 36, 200, 224);
+      if (night) {
+        b.fillStyle = '#FFF8DC';
+        for (const [sx, sy] of [[505, 86], [590, 72], [630, 140], [520, 190]]) {
+          b.beginPath(); b.arc(sx, sy, 3.2, 0, Math.PI * 2); b.fill();
+        }
+      }
+      b.strokeStyle = '#FAF6EE'; b.lineWidth = 8;
+      b.beginPath(); b.moveTo(565, 36); b.lineTo(565, 260); b.moveTo(465, 148); b.lineTo(665, 148); b.stroke();
+      b.fillStyle = '#3B64C4';
+      b.beginPath(); b.ellipse(455, 158, 32, 138, 0, 0, Math.PI * 2); b.fill();
+      b.beginPath(); b.ellipse(675, 158, 32, 138, 0, 0, Math.PI * 2); b.fill();
+
+      // Vibrant indigo-purple living room carpet
+      const cg = b.createLinearGradient(0, floorY, 0, H);
+      cg.addColorStop(0, night ? '#483B92' : '#6454C8');
+      cg.addColorStop(1, night ? '#261D5C' : '#3C2D96');
+      b.fillStyle = cg;
+      b.fillRect(0, floorY, W, H - floorY);
+
+      // Concentric yellow-orange-red oval woven rug in lower center
+      b.fillStyle = '#F2C53A'; b.beginPath(); b.ellipse(W * 0.5, 904, 218, 54, 0, 0, Math.PI * 2); b.fill();
+      b.fillStyle = '#E46834'; b.beginPath(); b.ellipse(W * 0.5, 904, 164, 38, 0, 0, Math.PI * 2); b.fill();
+      b.fillStyle = '#C83B32'; b.beginPath(); b.ellipse(W * 0.5, 904, 112, 24, 0, 0, Math.PI * 2); b.fill();
+    }, opts.ox ?? 0, 0);
+
+    // Optional warm glowing mouse/cockroach wall hole + lamp on right
+    if (opts.wallHole !== false) {
+      ctx.save();
+      ctx.fillStyle = '#4A321C';
+      ctx.beginPath();
+      ctx.arc(650, floorY - 12, 40, Math.PI, Math.PI * 2);
+      ctx.lineTo(690, floorY + 22);
+      ctx.lineTo(610, floorY + 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // 3. Midnight Bedroom Diorama + Quilted Puffy Blanket Helper (r2_04_bed_guilt.png!)
+  function midnightBedroomDiorama(ctx, opts = {}, t = 0) {
+    drawDOFLayer(ctx, 'midnight_bed_bg', 4.4, (b) => {
+      // Deep warm purple-indigo bedroom wall & floor
+      b.fillStyle = '#5C446E';
+      b.fillRect(0, 0, W, 620);
+      const fl = b.createLinearGradient(0, 620, 0, H);
+      fl.addColorStop(0, '#4C3E8C');
+      fl.addColorStop(1, '#261B52');
+      b.fillStyle = fl;
+      b.fillRect(0, 620, W, H - 620);
+
+      // Starry night window with golden curtain
+      b.fillStyle = '#182442';
+      b.fillRect(380, 0, 340, 240);
+      b.fillStyle = '#FFF6D4';
+      for (const [sx, sy] of [[425, 65], [495, 115], [600, 48], [655, 145], [535, 185]]) {
+        b.beginPath(); b.arc(sx, sy, 3.4, 0, Math.PI * 2); b.fill();
+      }
+      b.strokeStyle = '#7E542E'; b.lineWidth = 10;
+      b.strokeRect(380, 0, 340, 240);
+      b.beginPath(); b.moveTo(555, 0); b.lineTo(555, 240); b.stroke();
+      b.fillStyle = '#B88632';
+      b.beginPath(); b.moveTo(320, 0); b.lineTo(390, 0); b.lineTo(410, 260); b.lineTo(310, 260); b.fill();
+
+      // Bedside table, glowing warm night lamp & red alarm clock
+      b.fillStyle = '#8C5B2C'; b.fillRect(520, 455, 200, 170);
+      const glow = b.createRadialGradient(600, 390, 12, 600, 390, 165);
+      glow.addColorStop(0, 'rgba(255, 232, 138, 0.52)');
+      glow.addColorStop(1, 'rgba(255, 200, 100, 0)');
+      b.fillStyle = glow; b.fillRect(420, 220, 300, 300);
+      b.fillStyle = '#E8D264'; b.fillRect(580, 345, 52, 54);
+      b.fillStyle = '#DF483B'; b.beginPath(); b.arc(695, 422, 24, 0, Math.PI * 2); b.fill();
+      b.fillStyle = '#FAF6EE'; b.beginPath(); b.arc(695, 422, 15, 0, Math.PI * 2); b.fill();
+
+      // Red rubber ball on carpet in bottom left
+      b.fillStyle = '#DC4432'; b.beginPath(); b.arc(82, 1068, 38, 0, Math.PI * 2); b.fill();
+    }, 0, 0);
+
+    // Wooden bed headboard + white pillow
+    softCutout(ctx, (c) => rr(c, 114, 286, 492, 340, 22), '#98602B', { shadow: true, outlineW: 0 });
+    softCutout(ctx, (c) => ell(c, 228, 528, 86, 44, -0.18), '#FAF7F0', { shadow: false, outlineW: 0 });
+
+    // Caller draws sleeper torso sitting up against pillow here!
+    if (typeof opts.onSleeper === 'function') opts.onSleeper(ctx);
+
+    // Puffy quilted blue blanket + wooden footboard in front of sleeper (with gentle breathing rise!)
+    const rise = Math.sin(t * 2.2) * 3.5;
+    softCutout(ctx, (c) => {
+      c.moveTo(92, 596 + rise);
+      c.quadraticCurveTo(360, 560 + rise, 628, 596 + rise);
+      c.quadraticCurveTo(672, 740, 650, 866);
+      c.lineTo(70, 866);
+      c.quadraticCurveTo(48, 740, 92, 596 + rise);
+      c.closePath();
+    }, '#6EA2F2', { shadow: true, outlineW: 0 });
+    // Quilted vertical stitch lines on blanket
+    ctx.strokeStyle = 'rgba(220, 238, 255, 0.45)';
+    ctx.lineWidth = 3.2;
+    for (let x = 152; x <= 576; x += 84) {
+      ctx.beginPath();
+      ctx.moveTo(x, 590 + rise);
+      ctx.quadraticCurveTo(x + (x - 360) * 0.06, 730, x + (x - 360) * 0.1, 860);
+      ctx.stroke();
+    }
+    // Wooden footboard
+    softCutout(ctx, (c) => rr(c, 74, 848, 572, 68, 12), '#A66C32', { shadow: true, outlineW: 0 });
+  }
+
+  // 4. Retro Checkered Kitchen Diorama (r2_07_kitchen_checker.png — true 1-pt perspective checker!)
+  function retroKitchenDiorama(ctx, opts = {}, t = 0) {
+    const floorY = opts.floorY ?? 615;
+    drawDOFLayer(ctx, "retro_kitchen_bg", 3.8, (b) => {
+      // Pink refrigerator on left + chrome handle + yellow sticky notes
+      b.fillStyle = "#F0A0B6"; b.fillRect(0, 0, 146, floorY);
+      b.fillStyle = "rgba(180, 90, 118, 0.25)"; b.fillRect(140, 0, 6, floorY);
+      b.fillStyle = "#D4D8DE"; b.fillRect(118, 178, 10, 134);
+      b.fillStyle = "#E6DC78";
+      for (const [nx, ny] of [[12, 168], [38, 224], [46, 302]]) b.fillRect(nx, ny, 44, 52);
+      // Vivid cobalt-blue kitchen cabinets & backsplash
+      b.fillStyle = "#367EE2"; b.fillRect(146, 0, W - 146, floorY);
+      b.fillStyle = "#2A68C8";
+      b.fillRect(146, 0, W - 146, 150);
+      b.fillRect(146, 392, W - 146, floorY - 392);
+      // Subtle cabinet door dividers & white handles
+      b.strokeStyle = "rgba(22, 56, 128, 0.35)"; b.lineWidth = 3;
+      for (const cx of [275, 405, 535, 650]) {
+        b.beginPath(); b.moveTo(cx, 0); b.lineTo(cx, 150); b.stroke();
+        b.beginPath(); b.moveTo(cx, 392); b.lineTo(cx, floorY); b.stroke();
+      }
+      b.fillStyle = "#D8E4F8";
+      for (const hx of [260, 290, 390, 420, 636]) { b.fillRect(hx, 92, 6, 30); b.fillRect(hx, 440, 6, 36); }
+      b.fillStyle = "#76B2EC"; b.fillRect(146, 378, W - 146, 18); // counter edge
+      // Kitchen window with yellow curtains
+      b.fillStyle = "#BCE6FA"; b.fillRect(198, 180, 176, 164);
+      b.strokeStyle = "#FAF6EE"; b.lineWidth = 8; b.strokeRect(198, 180, 176, 164);
+      b.beginPath(); b.moveTo(286, 180); b.lineTo(286, 344); b.stroke();
+      b.fillStyle = "#F4C834";
+      b.beginPath(); b.ellipse(194, 246, 24, 74, 0, 0, Math.PI * 2); b.fill();
+      b.beginPath(); b.ellipse(376, 246, 24, 74, 0, 0, Math.PI * 2); b.fill();
+      // Counter dish rack + white plates
+      b.fillStyle = "#FAF6EE";
+      for (let i = 0; i < 4; i++) { b.beginPath(); b.arc(240 + i * 24, 362, 20, 0, Math.PI * 2); b.fill(); }
+      b.fillStyle = "#E4E6EA"; b.fillRect(160, 344, 58, 36);
+      // Red oven range + range hood + two silver pots + stove knobs + kettle
+      b.fillStyle = "#92969E";
+      b.beginPath(); b.moveTo(458, 86); b.lineTo(598, 86); b.lineTo(654, 156); b.lineTo(400, 156); b.fill();
+      b.fillStyle = "#E44432"; b.fillRect(438, 372, 180, floorY - 372);
+      b.fillStyle = "#7E3C26"; b.fillRect(466, 446, 124, 118);
+      b.fillStyle = "#8C2218";
+      for (let k = 0; k < 4; k++) { b.beginPath(); b.arc(466 + k * 38, 398, 7, 0, Math.PI * 2); b.fill(); }
+      b.fillStyle = "#D8DCE2"; b.fillRect(448, 310, 72, 62); b.fillRect(536, 310, 72, 62);
+      b.fillStyle = "#E44E38"; b.beginPath(); b.arc(680, 356, 38, 0, Math.PI * 2); b.fill();
+    }, 0, 0);
+
+    // True 1-point vanishing perspective trapezoid black-and-white checkered floor!
+    ctx.save();
+    const vpX = W * 0.5;
+    const vpY = floorY - 340;
+    const rows = 9;
+    const cols = 14;
+    const rowY = (r) => floorY + Math.pow(r / rows, 1.48) * (H - floorY);
+    const projX = (colIndex, y) => {
+      const depth = (y - vpY) / (floorY - vpY); // 1.0 at horizon, ~2.96 at bottom
+      const baseX = (colIndex - cols * 0.5) * 76;
+      return vpX + baseX * depth;
+    };
+    for (let r = 0; r < rows; r++) {
+      const y0 = rowY(r);
+      const y1 = rowY(r + 1);
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#181414" : "#FAF7F0";
+        ctx.beginPath();
+        ctx.moveTo(projX(c, y0), y0 - 0.5);
+        ctx.lineTo(projX(c + 1, y0), y0 - 0.5);
+        ctx.lineTo(projX(c + 1, y1), y1 + 0.5);
+        ctx.lineTo(projX(c, y1), y1 + 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 5. Iron Trap Cage with Optional Yellow Mini Escape Door (r2_06 & r2_07!)
+  function ironCage(ctx, opts = {}) {
+    const cx = opts.x ?? 520, cy = opts.y ?? 860, sc = opts.scale ?? 1.0;
+    const escapeDoor = !!opts.escapeDoor;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sc, sc);
+    // Floor shadow
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.25)';
+    ell(ctx, 0, 4, 118, 16); ctx.fill();
+    // Cage arch & bars
+    ctx.strokeStyle = '#3E3A38';
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-104, 0);
+    ctx.lineTo(-104, -124);
+    ctx.quadraticCurveTo(0, -172, 104, -124);
+    ctx.lineTo(104, 0);
+    ctx.stroke();
+    ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.moveTo(-108, -64); ctx.lineTo(108, -64); ctx.stroke();
+    for (let bx = -80; bx <= 80; bx += 26.5) {
+      const topY = -124 - Math.cos((bx / 104) * Math.PI * 0.5) * 24;
+      ctx.beginPath(); ctx.moveTo(bx, topY); ctx.lineTo(bx, 0); ctx.stroke();
+    }
+    // Bright yellow mini escape door built into right side!
+    if (escapeDoor) {
+      ctx.strokeStyle = '#F5CE28';
+      ctx.lineWidth = 5.5;
+      rr(ctx, 36, -54, 42, 54, 4);
+      ctx.stroke();
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(50, -54); ctx.lineTo(50, 0);
+      ctx.moveTo(64, -54); ctx.lineTo(64, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 6. Bandage Roll & Red-Cross Medicine Bottle Props (r2_05_night_medicine.png!)
+  function medicineProps(ctx, x, y, sc = 1.0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    // White bandage roll on left
+    softCutout(ctx, (c) => ell(c, -72, 0, 26, 26), '#FAF8F4', { shadow: true, outlineW: 1.8 });
+    ctx.fillStyle = '#E04436';
+    ctx.fillRect(-78, -18, 12, 8);
+    // Orange medicine bottle with white label & red cross on right
+    softCutout(ctx, (c) => rr(c, 42, -32, 42, 62, 9), '#DE7A32', { shadow: true, outlineW: 1.8 });
+    softCutout(ctx, (c) => rr(c, 49, -46, 28, 16, 4), '#FAF7F0', { outlineW: 1.5 });
+    ctx.fillStyle = '#FAF8F4';
+    ctx.fillRect(46, -12, 34, 28);
+    ctx.fillStyle = '#DC2A22';
+    ctx.fillRect(60, -6, 6, 16);
+    ctx.fillRect(55, -1, 16, 6);
+    ctx.restore();
+  }
+
   window.CrayonEngine = {
     W, H,
     mulberry32, adjustHex, easeInOutCubic,
@@ -4389,5 +5283,10 @@
     transitionTornWipe, transitionTornSplit, transitionZoomCut,
     storybookSky, blurTreeCanopy, picketFence, playgroundForeground,
     schoolyardDiorama, japaneseStreetDiorama, storyBus, drawPinnedPoster, walnutPosterRoom,
+    // V10 Living Character, Emotion Acting & Interior Diorama Engine exports
+    emotionTrack, softCutout, livingRig, drawExpressiveEyes, drawExpressiveMouth, drawComicFX,
+    transitionTornWipeY, foregroundBokehProp,
+    workshopDiorama, cozyLivingRoomDiorama, midnightBedroomDiorama, retroKitchenDiorama,
+    ironCage, medicineProps,
   };
 })();

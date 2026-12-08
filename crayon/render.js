@@ -12,6 +12,8 @@ const { spawn, execFileSync } = require('child_process');
 const showcaseArg = process.argv.find((a) => a.startsWith('--showcase'));
 const showcaseName = showcaseArg ? showcaseArg.split('=')[1] || 'tornSplit' : null;
 const wmArg = process.argv.find((a) => a.startsWith('--watermark=') || a.startsWith('--wm='));
+const audioArg = process.argv.find((a) => a.startsWith('--audio='));
+const audioFile = audioArg ? audioArg.slice(audioArg.indexOf('=') + 1) : (process.env.AUDIO_FILE || '');
 const watermark = wmArg
   ? wmArg.slice(wmArg.indexOf('=') + 1)
   : (process.env.WATERMARK !== undefined ? process.env.WATERMARK : '@Sinket-X');
@@ -75,7 +77,7 @@ if (mode === 'full' || mode === 'showcase') {
       '-vcodec', 'mjpeg',
       '-framerate', '30',
       '-i', '-',
-      '-an', // Strictly video-only (0 audio streams)
+      ...(audioFile && fs.existsSync(audioFile) ? ['-i', audioFile, '-c:a', 'aac', '-b:a', '128k', '-shortest'] : ['-an']),
       '-c:v', 'libx264',
       '-preset', 'medium',
       '-crf', '18',

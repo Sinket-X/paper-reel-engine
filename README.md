@@ -1,4 +1,4 @@
-# 📄 Paper-Reel Engine (V9 Watercolor Storybook + Paper-Cutout Engines)
+# 📄 Paper-Reel Engine (V10 Living Character & Watercolor Storybook Engine)
 
 Turn **any topic** into a ~45–52s vertical (9:16) animated storytelling reel — built **100% by code** with zero npm dependencies (HTML5 Canvas + headless Chromium + FFmpeg, **video-only / zero audio**).
 
@@ -8,7 +8,15 @@ This repo is both:
 
 ---
 
-## ✨ What's New in V9 (Watercolor Storybook Foundation)
+## 🔥 What's New in V10 (Living Emotion & Bespoke Character Engine)
+
+- **Bespoke Living Character Toolkit (`livingRig`, `softCutout`, `drawExpressiveEyes`, `drawExpressiveMouth`, `drawComicFX`)**: Build ANY character—animals, cartoon icons, real-life biopic heroes, insects, or storybook humans—with their true silhouette, automatic breathing, natural blinking, squash-stretch, and 10fps stop-motion paper boil (NEVER generic lifeless templates!).
+- **Dynamic In-Shot Emotion Acting (`emotionTrack`)**: Smoothly morph expressions, arms, blush hatches (`///`), and squash-stretch *inside* a single shot (e.g., smug → furious shout, midnight guilt → shy secret care).
+- **Soft-Blurred Multi-Plane Interior Kits**: `workshopDiorama` (with morning sunbeams & retro console), `cozyLivingRoomDiorama`, `midnightBedroomDiorama` (with puffy quilted blanket), `retroKitchenDiorama` (perspective checkered floor), `foregroundBokehProp`, `ironCage`, `medicineProps`.
+- **Horizontal Torn-Paper Wipes (`tornWipeY`)** + **Optional Audio Sync (`--audio=voice.mp3`)** alongside video-only default (`-an`).
+- **New Showcase**: `living-demo/` (`cd living-demo && node render.js --preview`) proves bespoke living cartoon characters & emotion morphing end-to-end!
+
+## ✨ V9 Foundation Highlights
 
 - **300gsm Cold-Press Watercolor Paper Shader**: Directional normal-lit bumpy cold-press watercolor paper tooth (`watercolorPaperCanvas`) + 4-sided storybook page frame border + clean luminous daylight / golden-hour / sunset / warm walnut interior / cool night lighting moods.
 - **4-Plane Cinema Depth-of-Field (DOF)**: Cached Gaussian-blurred far & mid background planes (`drawDOFLayer`) paired with razor-sharp action puppets and crisp foreground play-strip/flowered-hedge framing.
@@ -62,7 +70,8 @@ Default watermark across every engine is **`@Sinket-X`**. Users can override it 
 ```
 SKILL.md                     ← Master AI agent skill & V9 Watercolor Storybook Constitution
 crayon/crayon-engine.js      ← V9 Watercolor Storybook Engine (4-plane DOF, drawStoryChar, torn transitions, watermark)
-storybook-demo/              ← V9 Style Calibration Suite (schoolyard, street, cutaway bus, poster room, sunset finale)
+living-demo/                 ← V10 Bespoke Living Character & Emotion Showcase ("SORRY?")
+storybook-demo/              ← V9 Human Storybook Style Calibration Suite (schoolyard, street, cutaway bus, poster room, sunset finale)
 templates/
   crayon-index.html          ← V9 HTML stage with explicit font preloading
   crayon-scenes-template.js  ← Commented V9 4-plane diorama starter scenes

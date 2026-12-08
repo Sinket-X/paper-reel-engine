@@ -1,3 +1,102 @@
+# 📄 Paper-Reel Engine — V10 LIVING CHARACTER & STORYBOOK CONSTITUTION
+
+> **READ THIS BEFORE WRITING A SINGLE LINE OF SCENE CODE.**
+> This skill turns **ANY user topic, story, or audio** (real-life biopics like *Panchayat's Faisal Malik*,
+> anime/cartoons like *Shinchan* or *Oggy & Jack*, history, or original stories) into a **hand-painted
+> 300gsm watercolor storybook reel** where characters feel **truly ALIVE, recognizable, and deeply emotional** —
+> NEVER generic robotic template dolls or dead static slides.
+
+---
+
+## 🧠 PHASE 1 — MANDATORY TOPIC RESEARCH & CHARACTER BIBLE (NEVER GUESS!)
+
+When the user gives you a **topic, script, or audio file**:
+
+1. **RESEARCH FIRST**: Search or retrieve exact visual facts about the real people / cartoon characters and their actual world:
+   - Real person (e.g., *Faisal Malik / Prahlad Cha*): face shape, mustache/beard style, hair/balding pattern, signature clothes (kurta/vest/shirt), iconic settings (Indian railway platform bench at night, Phulera village courtyard, tea stall, film set).
+   - Cartoon/Anime (e.g., *Oggy & Jack*, *Shinchan*): exact body silhouette (pear cat vs sleek cat vs chibi kid vs tall square-jaw adult), exact color hexes, muzzle/nose/ear/tail shapes, signature props (red pill nose, bandage & medicine bottle, yellow plaid blazer, Futaba bus).
+2. **DECIDE THE RIG TYPE PER CHARACTER** (CRITICAL — NEVER force a non-human or iconic silhouette into a generic human box!):
+   - **Bespoke Living Rig (`livingRig` + `softCutout` + `drawExpressiveEyes` + `drawExpressiveMouth`)**: MANDATORY for animals, cartoon icons, insects, mascots, or any character with a non-standard silhouette! Write a dedicated ~50-line bespoke painter function wrapped in `CE.livingRig(ctx, opts, t, drawFn)` so it automatically gets breathing, blinking, squash-stretch, stop-motion 10fps boil, and grounded shadows while keeping 100% iconic silhouette accuracy!
+   - **Storybook Human Rig (`drawStoryChar` + `customFace`)**: Use for human characters (adults & chibi kids), customizing `headShape`, `hairstyle`, `glasses`, `stubble`, `mustache`, `plaid`, and writing a bespoke `customFace(ctx, F)` whenever a real person's face needs extra signature landmarks!
+3. **WRITE A 5-BULLET CHARACTER BIBLE BEFORE CODING**:
+   - Silhouette test: If you blacked out the character, would someone recognize them instantly?
+   - Palette: 3–4 exact luminous watercolor hexes (NO muddy grey-brown!).
+   - Emotional arc across the reel: List the 4–6 emotions this character acts out (e.g., *smug → furious shout → shocked → midnight guilt → shy blushing care → warm tearful smile*).
+
+---
+
+## 🎭 PHASE 2 — LIVING EMOTION ACTING (NO DEAD / STATIC CHARACTERS!)
+
+A character standing frozen in one pose for 3 seconds = **AUTOMATIC REJECTION**. Every shot MUST feel alive:
+
+1. **Emotion Morphing INSIDE Every Shot (`CE.emotionTrack`)**:
+   Use `CE.emotionTrack(lt, keyframes)` so expressions, arms, posture, squash-stretch, and blush morph ON BEAT with the narration:
+   ```js
+   const act = CE.emotionTrack(lt, [
+     { t: 0.0, mood: 'smug',     armL: -18, armR: -18, squash: 0.0,  blush: 0, handsOnHips: true },
+     { t: 1.4, mood: 'smug',     armL: -18, armR: -18, squash: 0.14, handsOnHips: true },
+     { t: 1.65, mood: 'shout',   armL: 64,  armR: 64,  squash: -0.14, blush: 0, handsOnHips: false },
+   ]);
+   ```
+2. **Micro-Acting Details That Create Soul**:
+   - **Natural Breathing & Blinking**: Automatic via `livingRig` & `drawStoryChar`.
+   - **Eye Direction (`lookX / lookY`)**: Characters look AT the person they're yelling at, DOWN when guilty/ashamed, or AT the prop in their hand!
+   - **Expressive Eyelids (`drawExpressiveEyes`)**: `'heavyLid'` (smug), `'angry'` (slanted down), `'guilty'` (slanted inward sad), `'happy'` (`^ ^`), `'wide'` (shocked), `'mismatched'` (cartoon quirk).
+   - **Expressive Mouths (`drawExpressiveMouth`)**: `'smirk'`, `'shout'` (open teeth+tongue+speech-flap), `'bigGrin'` (toothy proud), `'fangFrown'` (heartbroken), `'shySmile'`, `'laugh'`.
+   - **Comic Acting FX (`drawComicFX`)**: `'blushHatch'` (diagonal pink pencil strokes `///` for secret kindness/warmth!), `'angerSpark'`, `'sweatDrop'`, `'explosion'` (smoke puffs + yellow starburst rays!).
+   - **Physical Story Props**: Characters INTERACT with props tied to the story (holding a bandage & medicine bottle, sleeping under a quilted puffy blanket, carrying a sleeping child, sitting on a railway bench with a worn suitcase, welding a tiny yellow escape door onto a cage!).
+
+---
+
+## 🎙️ PHASE 3 — AUDIO & STORY BEAT-SYNC WORKFLOW
+
+- **If the user supplies an Audio file (`.mp3` / `.wav`)**:
+  1. Probe exact duration with `ffprobe` and transcribe/align every spoken phrase to exact `[start, end]` timestamps.
+  2. Sync `SHOTS` durations and `captions` directly to the spoken phrases so every punchline, emotion shift, and torn-paper transition lands on the exact spoken beat!
+  3. Render with `--audio=path/to/voice.mp3` (default without `--audio` remains strictly video-only `-an`):
+     ```bash
+     node render.js --audio=voice.mp3 --watermark="@Sinket-X"
+     ```
+- **If the user supplies a Topic or Text Story (no audio)**:
+  1. Write a punchy 10–15 shot Hinglish storytelling script (45–52s total, 2–3 short caption cards per shot, 2–4 words per card, `*crimson*` emphasis on the emotional keyword).
+  2. Render strictly video-only (`-an`, 0 audio streams) with default `@Sinket-X` watermark (or user's custom `--watermark="@Handle"`).
+
+---
+
+## 🎨 PHASE 4 — 4-PLANE SOFT WATERCOLOR WORLD + FULL TORN TRANSITIONS
+
+1. **Blurred Painterly Backgrounds (ZERO harsh black borders on walls/furniture/trees!)**:
+   - Paint backgrounds via `CE.drawDOFLayer(ctx, key, blurPx, fn)` at `3.5–5.5px` blur so hero characters POP off the page!
+   - Built-in V9+V10 diorama kits ready to use or remix:
+     - Exteriors: `schoolyardDiorama`, `japaneseStreetDiorama`, `storyBus` (exterior + cutaway)
+     - Interiors: `workshopDiorama` (pegboard + retro gadget + morning sunbeams), `cozyLivingRoomDiorama` (fish wallpaper + bookshelf + woven rug), `midnightBedroomDiorama` (starry window + quilted puffy blanket), `retroKitchenDiorama` (perspective black-and-white checkered floor + pink fridge + cobalt cabinets), `walnutPosterRoom`
+     - 4th-Plane Foreground Bokeh: `foregroundBokehProp` (lens-blurred foreground plant/branch) or `playgroundForeground` (curb + toys + chalk + flowered hedge).
+2. **All 5 Torn-Paper Transitions**:
+   - `tornWipeL` / `tornWipeR` (`transitionTornWipe`) — vertical jagged white paper wipe
+   - `tornWipeDown` / `tornWipeUp` (`transitionTornWipeY`) — horizontal jagged white paper wipe
+   - `tornSplit` (`transitionTornSplit`) — **dramatic center paper rip-open** for the story's emotional turning point!
+   - `zoomCut` (`transitionZoomCut`) — smooth zoom-in into a cutaway or close-up!
+3. **300gsm Cold-Press Paper Shader + Watermark**:
+   - Always call `CE.applyStorybookFinish(ctx, tGlobal, { mood, sunGlow })` + `CE.drawWatermark(ctx)` (default `@Sinket-X`, override via `--watermark="@YourHandle"` or `--watermark=none`).
+
+---
+
+## ✅ PHASE 5 — 10-POINT ANTI-SLOP REJECTION GATE (BEFORE DELIVERING!)
+
+Run `node render.js --preview` (16 frames) and visually inspect EVERY frame before doing the full MP4 render. **REJECT AND FIX** if ANY item fails:
+1. ❌ Generic human template used for a distinctive animal/cartoon/iconic character? → Rebuild with `livingRig` + `softCutout`.
+2. ❌ Character frozen with the same expression across the whole reel? → Add `emotionTrack` morphs + varied eye/mouth/arm poses.
+3. ❌ Background sharp/cluttered with thick black outlines competing with hero? → Blur background `3.5–5px` via `drawDOFLayer`, remove heavy outlines on BG objects.
+4. ❌ Muddy grey/brown daylight or flat unshaded digital fills? → Use luminous watercolor palette + `softCutout` / `toonFill` shading + `applyStorybookFinish`.
+5. ❌ Missing breathing, blinking, or contact shadows? → Wrap in `livingRig` / `drawStoryChar`.
+6. ❌ Frame 0 showing fallback Arial font instead of bold condensed `Anton`? → Ensure `await document.fonts.load('54px "Anton"')` runs before frame 0.
+7. ❌ Captions overlapping heads, clipped off-screen, or overlapping across cuts? → Keep 2–4 words, snug torn strip at `y=982`, characters standing cleanly above `y=920`.
+8. ❌ Only 1 transition repeated everywhere? → Alternate `tornWipeL/R`, `tornWipeDown/Up`, and save `tornSplit` (center rip-open) for the main twist!
+9. ❌ Watermark missing or unreadable? → Verify `@Sinket-X` (or user's `--watermark`) sits cleanly right above the caption strip (`y=898`).
+10. ❌ Missing working showcase reference? → Compare your output directly against `storybook-demo/` (V9 human storybook) and `living-demo/` (V10 bespoke living emotion characters)!
+
+---
+
 # 📄 Paper-Reel Engine — V9 Watercolor Storybook Skill (Primary Foundation)
 
 > **USE THIS V9 ENGINE FIRST** for vibrant, hand-painted **cold-press watercolor storybook reels**
