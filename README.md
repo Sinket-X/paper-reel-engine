@@ -1,4 +1,4 @@
-# 📄 Paper-Reel Engine (V10 Living Character & Watercolor Storybook Engine)
+# 📄 Paper-Reel Engine (V11 Paper-Craft Masterpiece & Active-Word Karaoke Engine)
 
 Turn **any topic** into a ~45–52s vertical (9:16) animated storytelling reel — built **100% by code** with zero npm dependencies (HTML5 Canvas + headless Chromium + FFmpeg, **video-only / zero audio**).
 
@@ -7,6 +7,17 @@ This repo is both:
 - 🔧 **A Production Rendering Pipeline** → V9 Cold-Press Watercolor Storybook Engine (`crayon/crayon-engine.js`) + Marionette Cutout Engine (`paper-engine.js`)
 
 ---
+
+## 🏆 What's New in V11 (Paper-Craft Masterpiece & Active-Word RED Karaoke)
+- **Word-by-Word Active RED Karaoke Captions (Default Everywhere)**: `drawTornCaption` (and `PaperEngine.drawTornSubtitle`) now highlight **ONLY the currently spoken word** in vivid crimson RED (`#DF1E18`) with a subtle kinetic pop as narration sweeps across the torn-white strip—never stuck on one static word! Works automatically with spoken-cadence weighting OR exact Whisper / SRT word timestamps via `{ words: [{ w, s, e }], time }`.
+- **Caption Sync Utility (`scripts/sync-captions.js`)**: Convert `.srt`, Whisper word-timestamp `.json`, or plain script text directly into exact word-by-word karaoke caption cues.
+- **Hand-Cut Watercolor Paper-Craft Puppet Primitives**:
+  - `craftPaperPiece`: Multi-pass hand-cut paper piece (drop shadow + 2.5px off-white paper edge rim + directional gouache wash + inner pigment edge pooling + fine sepia ink outline + optional stitched leather dashes)
+  - `craftJointedLimb` & `craftHand`: Articulated 2-segment jointed arms/legs and sculpted 5-finger hands (`open`, `wave`, `fist`, `grip`, `clasp`)
+  - `craftFace`: 3D shaded nose with specular highlight, colored iris + blinking + expressive drooping eyelids (`normal`, `happy`, `sad`, `tired`, `fierce`), sculpted brows, and 8 expressive mouths including `toothGrin` & `tenderSmile`
+  - `craftParticles`: `gems`, `shockwaveRing`, `smokePlumes`, `sweatDrops`, `fireEmbers`, `dustMotes`, `cobweb`, `timerTag`, `resourceBubble`
+  - `craftVillageDiorama` & `craftDockDiorama` + `transitionDissolve`, `transitionIris`, and `mood: "nostalgic"` sepia wash
+- **V11 Master Craftsmanship Showcase (`craft-demo/`)**: Full 8-scene Clash of Clans Builder emotional story (`cd craft-demo && node render.js --preview`) with jointed paper-craft characters, deep emotion acting, and word-by-word active RED karaoke captions.
 
 ## 🔥 What's New in V10 (Living Emotion & Bespoke Character Engine)
 

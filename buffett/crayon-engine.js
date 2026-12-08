@@ -276,6 +276,16 @@
       ctx.fillStyle = 'rgba(232, 204, 168, 0.14)';
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
+    } else if (mood === 'nostalgic' || mood === 'sepia') {
+      // Soft nostalgic desaturation + vintage parchment glow (00:25 abandoned village montage!)
+      ctx.save();
+      ctx.globalCompositeOperation = 'saturation';
+      ctx.fillStyle = 'rgba(128, 128, 128, 0.62)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.fillStyle = 'rgba(232, 202, 148, 0.34)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
     } else {
       // Crisp daylight storybook warmth
       ctx.save();
@@ -1315,31 +1325,84 @@
     ctx.closePath();
   }
 
-  // Reference-exact torn-white subtitle strip: finely jagged 4-edge paper scrap,
-  // crisp drop shadow, snug dynamic width, pure black + scarlet crimson *keyword*.
-  function drawTornCaption(ctx, phrase, prog, index, y = 982) {
-    const parts = String(phrase || '').trim().split(/\s+/);
-    const words = [];
-    let redOn = false;
-    for (const p of parts) {
-      let w = p;
-      let isRed = redOn;
-      if (w[0] === '*') { redOn = true; isRed = true; w = w.slice(1); }
-      if (w.length > 0 && w[w.length - 1] === '*') { redOn = false; isRed = true; w = w.slice(0, -1); }
-      if (w.length > 0) words.push({ w, red: isRed });
+  // V11 Reference-Exact Active-Word RED Karaoke Torn-White Subtitle Strip!
+  // Matches @iamnamang: each spoken word turns vivid crimson RED (#DF1E18) one-by-one
+  // in real-time sync with vocal cadence (or exact Whisper/SRT word timestamps), while
+  // the other words stay pure ink-black (#110D0C) on a steady 4-edge jagged paper scrap.
+  // Supports:
+  //   1) Plain string:  drawTornCaption(ctx, "CLASH OF CLANS", prog, idx) -> auto spoken-weight karaoke
+  //   2) Timed cue obj: drawTornCaption(ctx, { words: [{w:"CLASH",s:0,e:0.35},...], time: lt }, prog, idx)
+  //   3) Static legacy: drawTornCaption(ctx, "CLASH *OF* CLANS", prog, idx, { mode: "static" })
+  function drawTornCaption(ctx, phraseOrCue, prog, index, yOrOpts = 982) {
+    const opts = typeof yOrOpts === "object" && yOrOpts !== null ? yOrOpts : { y: yOrOpts };
+    const y = opts.y ?? 982;
+    const mode = opts.mode || "karaoke";
+
+    let words = [];
+    let activeIdx = -1;
+    let activeWordProg = 0;
+
+    if (phraseOrCue && typeof phraseOrCue === "object" && Array.isArray(phraseOrCue.words)) {
+      words = phraseOrCue.words.map((item) => ({
+        w: String(item.w || item.word || "").replace(/\*/g, "").trim(),
+        s: Number(item.s ?? item.start ?? 0),
+        e: Number(item.e ?? item.end ?? 0),
+        red: false,
+      })).filter((o) => o.w.length > 0);
+      if (!words.length) return;
+      const tCur = phraseOrCue.time ?? (words[0].s + Math.max(0, Math.min(1, prog)) * Math.max(0.01, words[words.length - 1].e - words[0].s));
+      activeIdx = 0;
+      for (let i = 0; i < words.length; i++) {
+        if (tCur >= words[i].s) {
+          activeIdx = i;
+          const span = Math.max(0.05, words[i].e - words[i].s);
+          activeWordProg = Math.max(0, Math.min(1, (tCur - words[i].s) / span));
+        }
+      }
+    } else {
+      const raw = typeof phraseOrCue === "object" && phraseOrCue !== null ? (phraseOrCue.text || "") : String(phraseOrCue || "");
+      const parts = raw.trim().split(/\s+/);
+      let redOn = false;
+      for (const p of parts) {
+        let w = p;
+        let isRed = redOn;
+        if (w[0] === "*") { redOn = true; isRed = true; w = w.slice(1); }
+        if (w.length > 0 && w[w.length - 1] === "*") { redOn = false; isRed = true; w = w.slice(0, -1); }
+        if (w.length > 0) words.push({ w, red: isRed });
+      }
+      if (!words.length) return;
+      if (mode !== "static") {
+        // Auto spoken-cadence weighting: proportional to syllable/char length so short words
+        // ("OF", "KA", "NE") flash crisply and longer words ("BUILDER", "HUMARI") hold naturally!
+        const weights = words.map((o) => {
+          const cleanLen = o.w.replace(/[^A-Za-z0-9]/g, "").length;
+          return Math.max(2.1, cleanLen) + 1.6;
+        });
+        const totalWt = weights.reduce((a, b) => a + b, 0);
+        const pClamped = Math.max(0, Math.min(0.9999, prog));
+        let cursor = pClamped * totalWt;
+        activeIdx = words.length - 1;
+        for (let i = 0; i < weights.length; i++) {
+          if (cursor < weights[i]) {
+            activeIdx = i;
+            activeWordProg = cursor / weights[i];
+            break;
+          }
+          cursor -= weights[i];
+        }
+      }
     }
-    if (!words.length) return;
 
     ctx.save();
-    let fontSize = 54;
+    let fontSize = opts.fontSize ?? 54;
     ctx.font = `${fontSize}px "Anton", sans-serif`;
-    let spaceW = ctx.measureText(' ').width;
+    let spaceW = ctx.measureText(" ").width;
     let totalW = words.reduce((a, o) => a + ctx.measureText(o.w).width, 0) + spaceW * (words.length - 1);
     const maxTextW = W - 110;
     if (totalW > maxTextW) {
       fontSize = Math.max(36, Math.floor(fontSize * (maxTextW / totalW)));
       ctx.font = `${fontSize}px "Anton", sans-serif`;
-      spaceW = ctx.measureText(' ').width;
+      spaceW = ctx.measureText(" ").width;
       totalW = words.reduce((a, o) => a + ctx.measureText(o.w).width, 0) + spaceW * (words.length - 1);
     }
 
@@ -1348,26 +1411,26 @@
     const stripH = Math.round(fontSize * 1.54);
     const cx = W / 2;
 
-    // Snappy spring overshoot pop-in (0.84 -> 1.03 -> 1.0)
+    // Snappy spring overshoot pop-in on strip entrance only (stays rock-steady while red word moves!)
     const ep = Math.min(1, Math.max(0, prog * 9));
     const pop = ep < 0.72
-      ? 0.84 + (ep / 0.72) * 0.19
+      ? 0.86 + (ep / 0.72) * 0.17
       : 1.03 - ((ep - 0.72) / 0.28) * 0.03;
 
     ctx.translate(cx, y);
-    ctx.rotate(Math.sin(index * 2.31) * 0.012);
+    ctx.rotate(Math.sin(index * 2.31) * 0.011);
     ctx.scale(pop, pop);
 
     // Crisp lifted paper drop shadow
     ctx.save();
-    ctx.shadowColor = 'rgba(14, 10, 8, 0.44)';
+    ctx.shadowColor = "rgba(14, 10, 8, 0.44)";
     ctx.shadowBlur = 12;
     ctx.shadowOffsetX = 3;
     ctx.shadowOffsetY = 6;
     traceTornPaperRect(ctx, stripW / 2, stripH / 2, Math.floor(index * 977 + 19), {
       stepX: 11, stepY: 8, ampX: 5.5, ampY: 3.4,
     });
-    ctx.fillStyle = '#FAF8F2';
+    ctx.fillStyle = "#FAF8F2";
     ctx.fill();
     ctx.restore();
 
@@ -1376,20 +1439,34 @@
     traceTornPaperRect(ctx, stripW / 2, stripH / 2, Math.floor(index * 977 + 19), {
       stepX: 11, stepY: 8, ampX: 5.5, ampY: 3.4,
     });
-    ctx.strokeStyle = 'rgba(218, 210, 194, 0.75)';
+    ctx.strokeStyle = "rgba(218, 210, 194, 0.78)";
     ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.restore();
 
-    // Bold condensed typography: jet black + vivid scarlet keyword
+    // Bold condensed typography: active spoken word pops in vivid scarlet crimson (#DF1E18),
+    // non-active words stay pure ink-black (#0E0A0C)!
     ctx.font = `${fontSize}px "Anton", sans-serif`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
     let wx = -totalW / 2;
-    for (const o of words) {
+    for (let i = 0; i < words.length; i++) {
+      const o = words[i];
       const m = ctx.measureText(o.w).width;
-      ctx.fillStyle = o.red ? '#DF1C18' : '#0E0A0C';
-      ctx.fillText(o.w, wx, 2);
+      const isHighlight = mode === "static" ? o.red : (i === activeIdx);
+      const wordCenterX = wx + m / 2;
+      if (isHighlight) {
+        const kick = mode === "static" ? 1 : (1 + Math.sin(Math.min(1, activeWordProg * 4.5) * Math.PI) * 0.055);
+        ctx.save();
+        ctx.translate(wordCenterX, 2);
+        ctx.scale(kick, kick);
+        ctx.fillStyle = "#DF1E18";
+        ctx.fillText(o.w, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "#0E0A0C";
+        ctx.fillText(o.w, wordCenterX, 2);
+      }
       wx += m + spaceW;
     }
     ctx.restore();
@@ -5260,6 +5337,732 @@
     ctx.restore();
   }
 
+
+  // ============================================================================
+  // V11 HAND-CUT WATERCOLOR PAPER-CRAFT MASTERPIECE ENGINE (@iamnamang Grade!)
+  // Every hero part looks like hand-painted watercolor cardboard cut with
+  // scissors: crisp off-white paper rim + directional gouache wash + warm
+  // sepia ink outline + stitched leather seams + 2-segment jointed arms +
+  // sculpted 5-finger hands + 3D nose/eyes/teeth + rich living worlds + VFX!
+  // ============================================================================
+
+  // 1. Hand-Cut Watercolor Paper Piece (THE signature @iamnamang puppet craft shader!)
+  function craftPaperPiece(ctx, pathFn, opts = {}) {
+    const fill = opts.fill || "#E8B68A";
+    const rimW = opts.rimWidth ?? 3.0;
+    const rimColor = opts.rimColor || "rgba(250, 244, 232, 0.90)";
+    const outlineW = opts.outlineW ?? 2.0;
+    const outlineColor = opts.outlineColor || "#5B3A22";
+    const shadow = opts.shadow !== false;
+    const gx0 = opts.gx0 ?? -80, gy0 = opts.gy0 ?? -90, gx1 = opts.gx1 ?? 80, gy1 = opts.gy1 ?? 90;
+
+    ctx.save();
+    // Pass 1: Soft lifted cardboard drop shadow + off-white hand-cut paper edge rim
+    if (shadow || rimW > 0) {
+      ctx.save();
+      if (shadow) {
+        ctx.shadowColor = opts.shadowColor || "rgba(22, 14, 8, 0.34)";
+        ctx.shadowBlur = opts.shadowBlur ?? 9;
+        ctx.shadowOffsetX = opts.shadowX ?? 2;
+        ctx.shadowOffsetY = opts.shadowY ?? 4;
+      }
+      ctx.beginPath();
+      pathFn(ctx);
+      if (rimW > 0) {
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = rimW * 2;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Pass 2: Directional watercolor gouache wash + warm pigment pooling edge inside clip
+    ctx.save();
+    ctx.beginPath();
+    pathFn(ctx);
+    ctx.clip();
+    const grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+    grad.addColorStop(0, opts.lightFill || adjustHex(fill, opts.lightBoost ?? 18));
+    grad.addColorStop(0.55, fill);
+    grad.addColorStop(1, opts.darkFill || adjustHex(fill, opts.darkDrop ?? -24));
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Soft inner watercolor edge pooling (darker pigment settles along borders!)
+    ctx.beginPath();
+    pathFn(ctx);
+    ctx.strokeStyle = opts.poolColor || "rgba(92, 46, 20, 0.16)";
+    ctx.lineWidth = opts.poolW ?? 8;
+    ctx.stroke();
+
+    // Optional stitched leather/fabric dashed seam inset
+    if (opts.stitch) {
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.setLineDash(opts.stitchDash || [7, 6]);
+      ctx.strokeStyle = opts.stitchColor || "rgba(252, 238, 208, 0.72)";
+      ctx.lineWidth = opts.stitchW ?? 2.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    // Pass 3: Fine warm sepia hand-inked outline inside the white paper edge
+    if (outlineW > 0) {
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.strokeStyle = outlineColor;
+      ctx.lineWidth = outlineW;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Helper: tapered paper-cutout capsule polygon between two points
+  function traceTaperedSegment(c, x0, y0, x1, y1, r0, r1) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const ux = dx / len, uy = dy / len;
+    c.moveTo(x0 + nx * r0, y0 + ny * r0);
+    c.quadraticCurveTo((x0 + x1) * 0.5 + nx * (r0 + r1) * 0.54, (y0 + y1) * 0.5 + ny * (r0 + r1) * 0.54, x1 + nx * r1, y1 + ny * r1);
+    c.quadraticCurveTo(x1 + ux * r1 * 0.65, y1 + uy * r1 * 0.65, x1 - nx * r1, y1 - ny * r1);
+    c.quadraticCurveTo((x0 + x1) * 0.5 - nx * (r0 + r1) * 0.54, (y0 + y1) * 0.5 - ny * (r0 + r1) * 0.54, x0 - nx * r0, y0 - ny * r0);
+    c.quadraticCurveTo(x0 - ux * r0 * 0.55, y0 - uy * r0 * 0.55, x0 + nx * r0, y0 + ny * r0);
+    c.closePath();
+  }
+
+  // 2. Articulated 2-Segment Paper-Cutout Limb (Upper arm + Elbow overlap + Forearm + Optional Bracer!)
+  function craftJointedLimb(ctx, x0, y0, mx, my, x1, y1, opts = {}) {
+    const skin = opts.skin || "#F2C69C";
+    const sleeve = opts.sleeve || null;
+    const rShoulder = opts.rShoulder ?? 24;
+    const rElbow = opts.rElbow ?? 20;
+    const rWrist = opts.rWrist ?? 17;
+
+    // Upper segment (shoulder -> elbow)
+    craftPaperPiece(ctx, (c) => traceTaperedSegment(c, x0, y0, mx, my, rShoulder, rElbow), {
+      fill: sleeve || skin,
+      rimWidth: opts.rimWidth ?? 2.6,
+      outlineW: opts.outlineW ?? 1.9,
+      gx0: x0 - 20, gy0: y0 - 20, gx1: mx + 20, gy1: my + 20,
+    });
+
+    // Forearm segment (elbow -> wrist) overlapping cleanly with joint shadow!
+    craftPaperPiece(ctx, (c) => traceTaperedSegment(c, mx, my, x1, y1, rElbow * 0.96, rWrist), {
+      fill: skin,
+      rimWidth: opts.rimWidth ?? 2.6,
+      outlineW: opts.outlineW ?? 1.9,
+      shadowBlur: 7,
+      gx0: mx - 20, gy0: my - 20, gx1: x1 + 20, gy1: y1 + 20,
+    });
+
+    // Optional leather bracer / studded wristband (Barbarian, Builder, Warrior!)
+    if (opts.bracer) {
+      const t0 = 0.54, t1 = 0.88;
+      const bx0 = mx + (x1 - mx) * t0, by0 = my + (y1 - my) * t0;
+      const bx1 = mx + (x1 - mx) * t1, by1 = my + (y1 - my) * t1;
+      craftPaperPiece(ctx, (c) => traceTaperedSegment(c, bx0, by0, bx1, by1, rWrist * 1.15, rWrist * 1.08), {
+        fill: opts.bracerColor || "#6E4226",
+        rimWidth: 1.4,
+        outlineW: 1.6,
+      });
+      if (opts.bracerStuds) {
+        ctx.fillStyle = "#E6CE9C";
+        const cx = (bx0 + bx1) * 0.5, cy = (by0 + by1) * 0.5;
+        ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  // 3. Sculpted 5-Fingered Paper-Craft Hand ("open" | "wave" | "fist" | "grip" | "clasp")
+  function craftHand(ctx, x, y, opts = {}) {
+    const skin = opts.skin || "#F2C69C";
+    const sc = opts.scale ?? 1.0;
+    const side = opts.side ?? 1;
+    const pose = opts.pose || "open";
+    const angle = opts.angle ?? 0;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(side * sc, sc);
+
+    if (pose === "fist" || pose === "grip") {
+      craftPaperPiece(ctx, (c) => rr(c, -22, -18, 44, 38, 14), { fill: skin, rimWidth: 2.4, outlineW: 1.9 });
+      // 4 sculpted curled knuckle bumps
+      for (let i = 0; i < 4; i++) {
+        craftPaperPiece(ctx, (c) => ell(c, -13 + i * 9, 14, 6.2, 8.2), {
+          fill: adjustHex(skin, -4), rimWidth: 1.0, outlineW: 1.4, shadow: false,
+        });
+      }
+      // Overlying thumb
+      craftPaperPiece(ctx, (c) => ell(c, -15, -4, 12, 8, -0.35), {
+        fill: adjustHex(skin, 6), rimWidth: 1.0, outlineW: 1.5, shadow: false,
+      });
+    } else if (pose === "clasp") {
+      // Interlaced sad/waiting hands resting together in lap (r3_08_waiting.png!)
+      craftPaperPiece(ctx, (c) => ell(c, 0, 0, 32, 22), { fill: skin, rimWidth: 2.5, outlineW: 1.8 });
+      for (let i = -2; i <= 2; i++) {
+        craftPaperPiece(ctx, (c) => ell(c, i * 10, 9 + Math.abs(i) * 1.5, 7, 10, i * 0.12), {
+          fill: adjustHex(skin, i % 2 === 0 ? 4 : -6), rimWidth: 0.8, outlineW: 1.4, shadow: false,
+        });
+      }
+    } else {
+      // Open / Waving sculpted 5-finger palm!
+      const spread = pose === "wave" ? 1.18 : 0.92;
+      // 4 distinct fingers fanning out
+      const fSpecs = [[-16, -24, -0.38, 17], [-6, -28, -0.14, 21], [5, -28, 0.12, 20], [15, -22, 0.36, 16]];
+      for (const [fx, fy, fa, fl] of fSpecs) {
+        ctx.save();
+        ctx.translate(fx * spread, fy * 0.55);
+        ctx.rotate(fa * spread);
+        craftPaperPiece(ctx, (c) => rr(c, -5.5, -fl, 11, fl + 6, 5.5), {
+          fill: skin, rimWidth: 1.5, outlineW: 1.5, shadow: false,
+        });
+        ctx.restore();
+      }
+      // Thumb
+      ctx.save();
+      ctx.translate(-22, -2);
+      ctx.rotate(-0.78);
+      craftPaperPiece(ctx, (c) => rr(c, -5.5, -16, 11, 20, 5.5), {
+        fill: skin, rimWidth: 1.5, outlineW: 1.5, shadow: false,
+      });
+      ctx.restore();
+      // Palm
+      craftPaperPiece(ctx, (c) => ell(c, 0, 0, 21, 18), {
+        fill: skin, rimWidth: 2.2, outlineW: 1.8, shadow: true, shadowBlur: 6,
+      });
+    }
+    ctx.restore();
+  }
+
+  // 4. High-Craft Expressive Storybook Face (3D nose, iris+eyelids+lashes, textured brows, toothy grin/tender smile!)
+  function craftFace(ctx, opts = {}, t = 0) {
+    const cx = opts.x ?? 0, cy = opts.y ?? 0;
+    const eyeY = cy - 16, eyeSep = opts.eyeSep ?? 30;
+    const eyeStyle = opts.eyeStyle || "bright"; // happyClosed | bright | tired | sad | fierce | closed
+    const mouthStyle = opts.mouthStyle || "toothGrin"; // toothGrin | tenderSmile | sadFrown | tiredFlat | openCheer | shout | smirk
+    const browColor = opts.browColor || "#D67E32";
+    const irisColor = opts.irisColor || "#4E92DA";
+    const skin = opts.skin || "#F7CFA8";
+    const blink = !!opts.blink;
+    const lookX = opts.lookX ?? 0, lookY = opts.lookY ?? 0;
+
+    ctx.save();
+    // 1) EYES
+    for (const s of [-1, 1]) {
+      const ex = cx + s * eyeSep;
+      if (blink || eyeStyle === "closed" || eyeStyle === "happyClosed") {
+        ctx.strokeStyle = "#4A2E1B";
+        ctx.lineWidth = 3.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        if (eyeStyle === "happyClosed") {
+          ctx.arc(ex, eyeY + 6, 16, Math.PI * 1.12, Math.PI * 1.88);
+        } else {
+          ctx.moveTo(ex - 16, eyeY + 2);
+          ctx.quadraticCurveTo(ex, eyeY + 8, ex + 16, eyeY + 2);
+        }
+        ctx.stroke();
+      } else {
+        const erx = opts.eyeRx ?? 16, ery = opts.eyeRy ?? 17;
+        // White sclera with delicate sepia rim
+        ctx.fillStyle = "#FCFBF7";
+        ctx.strokeStyle = "#4E3220";
+        ctx.lineWidth = 2.0;
+        ell(ctx, ex, eyeY, erx, ery); ctx.fill(); ctx.stroke();
+
+        // Colored iris + crisp pupil + glossy white specular dot!
+        ctx.save();
+        ell(ctx, ex, eyeY, erx - 1, ery - 1); ctx.clip();
+        const px = ex + lookX * 5, py = eyeY + lookY * 4;
+        ctx.fillStyle = irisColor;
+        ctx.beginPath(); ctx.arc(px, py, erx * 0.56, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#181412";
+        ctx.beginPath(); ctx.arc(px, py, erx * 0.30, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath(); ctx.arc(px - 3.5, py - 4, 3.4, 0, Math.PI * 2); ctx.fill();
+
+        // Expressive drooping eyelids (tired / sad / fierce!)
+        if (eyeStyle === "tired" || eyeStyle === "sad" || eyeStyle === "fierce") {
+          const drop = eyeStyle === "tired" ? 0.52 : eyeStyle === "sad" ? 0.44 : 0.36;
+          const tilt = eyeStyle === "sad" ? s * 6 : eyeStyle === "fierce" ? s * -8 : s * 3;
+          ctx.fillStyle = adjustHex(skin, -10);
+          ctx.beginPath();
+          ctx.moveTo(ex - erx - 4, eyeY - ery - 4);
+          ctx.lineTo(ex + erx + 4, eyeY - ery - 4);
+          ctx.lineTo(ex + erx + 4, eyeY - ery + ery * 2 * drop + tilt);
+          ctx.lineTo(ex - erx - 4, eyeY - ery + ery * 2 * drop - tilt);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "#4E3220"; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(ex - erx - 2, eyeY - ery + ery * 2 * drop - tilt);
+          ctx.lineTo(ex + erx + 2, eyeY - ery + ery * 2 * drop + tilt);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Subtle lower-lid tired pouch line for emotional beats
+        if (eyeStyle === "tired" || eyeStyle === "sad") {
+          ctx.strokeStyle = "rgba(120, 74, 48, 0.42)";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(ex, eyeY + 5, erx * 0.85, 0.25, Math.PI - 0.25);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 2) SCULPTED THICK TEXTURED EYEBROWS
+    const browAng = eyeStyle === "sad" ? 0.22 : eyeStyle === "fierce" ? -0.26 : eyeStyle === "tired" ? 0.12 : -0.04;
+    const browY = eyeY - (eyeStyle === "sad" ? 26 : 24);
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(cx + s * (eyeSep + 2), browY);
+      ctx.rotate(s * browAng);
+      craftPaperPiece(ctx, (c) => rr(c, -22, -7, 44, 13, 5), {
+        fill: browColor, rimWidth: 1.0, outlineW: 1.5, shadow: false,
+      });
+      ctx.restore();
+    }
+
+    // 3) 3D SHADED BULBOUS NOSE WITH SPECULAR HIGHLIGHT (Signature @iamnamang warmth!)
+    const nw = opts.noseW ?? 20, nh = opts.noseH ?? 17;
+    craftPaperPiece(ctx, (c) => {
+      c.moveTo(cx - nw * 0.72, cy + 10);
+      c.bezierCurveTo(cx - nw, cy - nh * 0.85, cx + nw, cy - nh * 0.85, cx + nw * 0.72, cy + 10);
+      c.quadraticCurveTo(cx, cy + nh * 0.95, cx - nw * 0.72, cy + 10);
+      c.closePath();
+    }, {
+      fill: opts.noseColor || adjustHex(skin, -12),
+      lightFill: adjustHex(skin, 18),
+      darkFill: adjustHex(skin, -32),
+      rimWidth: 1.2,
+      outlineW: 1.8,
+      shadowBlur: 5,
+      gx0: cx - nw, gy0: cy - nh, gx1: cx + nw, gy1: cy + nh,
+    });
+    // Glossy nose tip highlight
+    ctx.fillStyle = "rgba(255, 252, 244, 0.56)";
+    ell(ctx, cx - nw * 0.22, cy - nh * 0.15, nw * 0.32, nh * 0.24, -0.3);
+    ctx.fill();
+
+    // 4) EXPRESSIVE MOUTHS (Including iconic Builder toothy grin with vertical tooth lines!)
+    const my = cy + (opts.mouthOffsetY ?? 42);
+    const mw = opts.mouthW ?? 62;
+    if (mouthStyle === "toothGrin") {
+      // Huge bright white D-shaped grin with individual tooth divider lines!
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - mw, my - 10);
+      ctx.quadraticCurveTo(cx, my - 4, cx + mw, my - 10);
+      ctx.bezierCurveTo(cx + mw * 0.92, my + 32, cx - mw * 0.92, my + 32, cx - mw, my - 10);
+      ctx.closePath();
+      ctx.fillStyle = "#FCFBF7";
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // Subtle lower-lip tooth shade + crisp vertical teeth seams
+      ctx.strokeStyle = "rgba(92, 62, 42, 0.55)";
+      ctx.lineWidth = 1.6;
+      for (let tx = -mw + 16; tx < mw; tx += 15.5) {
+        ctx.beginPath(); ctx.moveTo(cx + tx, my - 12); ctx.lineTo(cx + tx * 0.92, my + 32); ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx - mw, my + 12); ctx.quadraticCurveTo(cx, my + 17, cx + mw, my + 12); ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = "#4A2C1A";
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      // Cheek smile dimple lines
+      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = "rgba(110, 62, 34, 0.55)";
+      ctx.beginPath();
+      ctx.arc(cx - mw - 4, my - 6, 10, -0.5, 1.1); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + mw + 4, my - 6, 10, Math.PI - 1.1, Math.PI + 0.5); ctx.stroke();
+      ctx.restore();
+    } else if (mouthStyle === "openCheer" || mouthStyle === "shout") {
+      const flap = mouthStyle === "shout" ? Math.sin(t * 18) * 4 : 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, my + 4, mw * 0.44, 18 + flap, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#6C1E22"; ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = "#E87A84"; ell(ctx, cx, my + 18, mw * 0.34, 11); ctx.fill();
+      ctx.fillStyle = "#FCFBF7"; ctx.fillRect(cx - mw * 0.36, my - 16, mw * 0.72, 9);
+      ctx.restore();
+      ctx.strokeStyle = "#4A2C1A"; ctx.lineWidth = 2.4; ctx.stroke();
+      ctx.restore();
+    } else if (mouthStyle === "sadFrown") {
+      ctx.strokeStyle = "#4E301E"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - mw * 0.48, my + 6);
+      ctx.quadraticCurveTo(cx, my - 9, cx + mw * 0.48, my + 6);
+      ctx.stroke();
+    } else if (mouthStyle === "tiredFlat") {
+      ctx.strokeStyle = "#4E301E"; ctx.lineWidth = 3.2; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - mw * 0.45, my);
+      ctx.quadraticCurveTo(cx, my + 2, cx + mw * 0.45, my - 1);
+      ctx.stroke();
+    } else {
+      // tenderSmile / smirk (warm emotional closed-lip smile like r3_08_waiting.png!)
+      ctx.strokeStyle = "#4E301E"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - mw * 0.52, my - 2);
+      ctx.quadraticCurveTo(cx, my + 11, cx + mw * 0.52, my - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 5. Animated Storytelling Particles & World Badges ("gems" | "sweatDrops" | "smokePlumes" | "fireEmbers" | "dustMotes" | "cobweb" | "timerTag" | "resourceBubble" | "shockwaveRing")
+  function craftParticles(ctx, kind, t = 0, opts = {}) {
+    ctx.save();
+    if (kind === "sweatDrops") {
+      const drops = opts.drops || [[opts.x ?? 460, opts.y ?? 420, 0], [(opts.x ?? 460) + 34, (opts.y ?? 420) + 46, 0.45]];
+      for (const [dx, dy, ph] of drops) {
+        const cyc = (t * 0.9 + ph) % 1;
+        const yy = dy + cyc * 34;
+        const alpha = cyc < 0.8 ? 0.95 : (1 - cyc) / 0.2;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        craftPaperPiece(ctx, (c) => {
+          c.moveTo(dx, yy - 16);
+          c.bezierCurveTo(dx + 14, yy + 2, dx + 12, yy + 16, dx, yy + 16);
+          c.bezierCurveTo(dx - 12, yy + 16, dx - 14, yy + 2, dx, yy - 16);
+          c.closePath();
+        }, { fill: "#EAF4FC", lightFill: "#FFFFFF", darkFill: "#BFD6E8", rimWidth: 1.5, outlineW: 1.5, shadowBlur: 4 });
+        ctx.restore();
+      }
+    } else if (kind === "gems") {
+      const count = opts.count ?? 6;
+      const rng = mulberry32(opts.seed ?? 77);
+      for (let i = 0; i < count; i++) {
+        const bx = (opts.x ?? 460) + (rng() - 0.5) * (opts.spread ?? 220);
+        const speed = 180 + rng() * 110;
+        const y = ((t * speed + i * 190) % 720) - 40;
+        const rot = Math.sin(t * 3 + i) * 0.35;
+        ctx.save();
+        ctx.translate(bx, y);
+        ctx.rotate(rot);
+        craftPaperPiece(ctx, (c) => {
+          c.moveTo(0, -18); c.lineTo(14, -6); c.lineTo(14, 8); c.lineTo(0, 18); c.lineTo(-14, 8); c.lineTo(-14, -6); c.closePath();
+        }, { fill: "#36D868", lightFill: "#8CFFA8", darkFill: "#168E3C", rimWidth: 1.8, outlineW: 1.5 });
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.beginPath(); ctx.moveTo(-4, -10); ctx.lineTo(5, -4); ctx.lineTo(-3, 2); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    } else if (kind === "shockwaveRing") {
+      const cx = opts.x ?? 490, cy = opts.y ?? 580;
+      const p = (t * 0.9) % 1;
+      ctx.strokeStyle = `rgba(255, 250, 210, ${((1 - p) * 0.82).toFixed(3)})`;
+      ctx.lineWidth = 6 * (1 - p) + 2;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 35 + p * 145, 16 + p * 62, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (kind === "smokePlumes") {
+      const xs = opts.xs || [130, 270, 445, 595];
+      for (let i = 0; i < xs.length; i++) {
+        const bx = xs[i];
+        for (let k = 0; k < 5; k++) {
+          const cyc = (t * 0.28 + k * 0.2 + i * 0.13) % 1;
+          const py = 540 - cyc * 460;
+          const px = bx + Math.sin(cyc * 5 + i) * 28;
+          const r = 34 + cyc * 42;
+          ctx.fillStyle = `rgba(96, 92, 86, ${(0.32 * (1 - cyc * 0.65)).toFixed(3)})`;
+          ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    } else if (kind === "fireEmbers") {
+      const cx = opts.x ?? 360, cy = opts.y ?? 680;
+      for (let i = 0; i < 12; i++) {
+        const cyc = (t * 0.65 + i * 0.083) % 1;
+        const px = cx + Math.sin(t * 2.5 + i * 1.9) * (24 + cyc * 48);
+        const py = cy - cyc * 140;
+        ctx.fillStyle = `rgba(255, ${185 + (i % 3) * 25}, 64, ${(1 - cyc).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(px, py, 3.2 * (1 - cyc * 0.5), 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (kind === "dustMotes") {
+      const rng = mulberry32(opts.seed ?? 303);
+      for (let i = 0; i < 22; i++) {
+        const bx = rng() * W, by = rng() * H;
+        const px = (bx + Math.sin(t * 0.6 + i) * 28 + W) % W;
+        const py = (by - t * (14 + (i % 4) * 6) + H * 10) % H;
+        const a = 0.25 + 0.35 * Math.sin(t * 2 + i);
+        ctx.fillStyle = `rgba(255, 246, 214, ${Math.max(0.05, a).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(px, py, 2.2 + (i % 3) * 1.5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (kind === "cobweb") {
+      const cx = opts.x ?? 120, cy = opts.y ?? 580, r = opts.r ?? 56;
+      ctx.strokeStyle = "rgba(246, 242, 232, 0.56)";
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 5) * Math.PI * 0.72 - 0.1;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); ctx.stroke();
+      }
+      for (const rr0 of [r * 0.35, r * 0.65, r * 0.92]) {
+        ctx.beginPath(); ctx.arc(cx, cy, rr0, -0.1, Math.PI * 0.72 - 0.1); ctx.stroke();
+      }
+    } else if (kind === "timerTag") {
+      const cx = opts.x ?? 570, cy = opts.y ?? 560, label = opts.label || "3d 00h";
+      const bob = Math.sin(t * 3.2) * 3;
+      ctx.save();
+      ctx.translate(cx, cy + bob);
+      craftPaperPiece(ctx, (c) => rr(c, -62, -22, 124, 44, 7), {
+        fill: "#62503D", lightFill: "#78634C", darkFill: "#4A3B2C", rimWidth: 2.0, outlineW: 1.8,
+      });
+      ctx.fillStyle = "#FCF8EE";
+      ctx.font = `bold 24px "Anton", sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(label, 0, 2);
+      ctx.restore();
+    } else if (kind === "resourceBubble") {
+      const cx = opts.x ?? 380, cy = opts.y ?? 420;
+      const bob = Math.sin(t * 3.6 + cx) * 5;
+      const isElixir = (opts.type || "elixir") === "elixir";
+      ctx.save();
+      ctx.translate(cx, cy + bob);
+      craftPaperPiece(ctx, (c) => {
+        rr(c, -26, -28, 52, 48, 12);
+      }, { fill: "#F6F2EA", rimWidth: 1.5, outlineW: 1.5, shadowBlur: 6 });
+      if (isElixir) {
+        ctx.fillStyle = "#C44AE2";
+        ctx.beginPath();
+        ctx.moveTo(0, -18); ctx.bezierCurveTo(13, -2, 13, 12, 0, 12); ctx.bezierCurveTo(-13, 12, -13, -2, 0, -18);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#F2C42E";
+        ctx.beginPath(); ctx.arc(0, -4, 12, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // 6. Dreamy Double-Exposure Dissolve & Radial Iris Transitions (00:24 & 00:32!)
+  function transitionDissolve(ctx, canvasA, canvasB, p) {
+    const e = easeInOutCubic(Math.max(0, Math.min(1, p)));
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(canvasA, 0, 0);
+    ctx.save();
+    ctx.globalAlpha = e;
+    ctx.drawImage(canvasB, 0, 0);
+    ctx.restore();
+  }
+
+  function transitionIris(ctx, canvasA, canvasB, p, cx = W * 0.5, cy = H * 0.56) {
+    const e = easeInOutCubic(Math.max(0, Math.min(1, p)));
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(canvasA, 0, 0);
+    const maxR = Math.hypot(W, H) * 0.85;
+    const r = e * maxR;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(canvasB, 0, 0);
+    ctx.restore();
+    // Soft glowing parchment halo around iris edge
+    if (e > 0.02 && e < 0.98) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 248, 224, 0.72)";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 7. Rich 4-Plane Painted Village Diorama (Clash of Clans meadow, winding path, huts, elixir glow, lantern, cobwebs!)
+  function craftVillageDiorama(ctx, opts = {}, t = 0) {
+    const night = !!opts.night;
+    const abandoned = !!opts.abandoned;
+    const scaffold = !!opts.scaffold;
+
+    // Plane 1: Blurred sunlit/moonlit meadow + rounded forest treeline + curved sandy dirt path!
+    const bgKey = `village_bg_${night ? "n" : "d"}_${abandoned ? "a" : "l"}`;
+    drawDOFLayer(ctx, bgKey, 3.2, (b) => {
+      // Sky strip at top
+      const sky = b.createLinearGradient(0, 0, 0, 260);
+      if (night) { sky.addColorStop(0, "#142238"); sky.addColorStop(1, "#223446"); }
+      else { sky.addColorStop(0, "#68B4DC"); sky.addColorStop(1, "#A8D4C2"); }
+      b.fillStyle = sky; b.fillRect(0, 0, W, 260);
+
+      // Night moon
+      if (night) {
+        b.fillStyle = "#F4E4B4";
+        b.beginPath(); b.arc(595, 118, 46, 0, Math.PI * 2); b.fill();
+      }
+
+      // Lush grassy meadow base
+      const gr = b.createLinearGradient(0, 180, 0, H);
+      if (night) { gr.addColorStop(0, "#243E1A"); gr.addColorStop(1, "#162A10"); }
+      else { gr.addColorStop(0, "#7AB62E"); gr.addColorStop(0.55, "#649E22"); gr.addColorStop(1, "#4C7E18"); }
+      b.fillStyle = gr; b.fillRect(0, 180, W, H - 180);
+
+      // Soft fluffy painted clouds in upper sky
+      if (!night) {
+        b.fillStyle = "rgba(255, 252, 240, 0.72)";
+        for (const [cx, cy, rx] of [[118, 52, 68], [385, 38, 86], [620, 62, 62]]) {
+          b.beginPath();
+          b.arc(cx, cy, rx * 0.45, 0, Math.PI * 2);
+          b.arc(cx - rx * 0.4, cy + 8, rx * 0.34, 0, Math.PI * 2);
+          b.arc(cx + rx * 0.42, cy + 10, rx * 0.36, 0, Math.PI * 2);
+          b.fill();
+        }
+      }
+
+      // Organic layered forest treeline with varied canopy heights & radii
+      const trees = [
+        [26, 118, 68, "#468420"], [104, 96, 56, "#5C9E28"], [186, 124, 72, "#3F781B"],
+        [278, 104, 58, "#589A26"], [364, 128, 64, "#4A8A22"], [454, 98, 62, "#5E9E2A"],
+        [548, 120, 74, "#427C1E"], [642, 102, 58, "#569624"], [712, 122, 66, "#488620"],
+      ];
+      for (const [tx, ty, tr, col] of trees) {
+        b.fillStyle = night ? "#3C2B1C" : "#7A4C24";
+        b.fillRect(tx - 9, ty + tr * 0.35, 18, 108);
+        b.fillStyle = night ? "#1C3618" : col;
+        b.beginPath(); b.arc(tx, ty, tr, 0, Math.PI * 2); b.fill();
+        b.fillStyle = night ? "rgba(62,102,52,0.32)" : "rgba(182, 232, 92, 0.28)";
+        b.beginPath(); b.arc(tx - tr * 0.22, ty - tr * 0.24, tr * 0.56, 0, Math.PI * 2); b.fill();
+      }
+
+      // Curved sandy village dirt road down the center
+      b.fillStyle = night ? "#4E4634" : "#9E945C";
+      b.beginPath();
+      b.moveTo(318, 340);
+      b.quadraticCurveTo(372, 680, 412, H);
+      b.lineTo(256, H);
+      b.quadraticCurveTo(278, 680, 294, 340);
+      b.closePath();
+      b.fill();
+
+      // Tiny sparkling blue pond with white pebbles on right meadow
+      if (!night) {
+        b.fillStyle = "#48AEE8";
+        b.beginPath(); b.ellipse(578, 705, 58, 22, -0.08, 0, Math.PI * 2); b.fill();
+        b.fillStyle = "rgba(255,255,255,0.55)";
+        b.beginPath(); b.ellipse(562, 700, 22, 6, 0, 0, Math.PI * 2); b.fill();
+      }
+    }, 0, 0);
+
+    // Plane 2: Soft-focus (1.4px DOF) Midground Village Buildings so hero Builder pops forward!
+    const midKey = `village_mid_${night ? "n" : "d"}_${scaffold ? "s" : "n"}`;
+    drawDOFLayer(ctx, midKey, 1.4, (m) => {
+      // Left Builder Hut (thatched dark brown roof + warm ochre walls + arched timber door)
+      craftPaperPiece(m, (c) => rr(c, 92, 466, 152, 114, 8), {
+        fill: night ? "#6E4B28" : "#B87A3C", rimWidth: 1.4, outlineW: 1.4,
+      });
+      craftPaperPiece(m, (c) => {
+        c.moveTo(68, 480); c.quadraticCurveTo(168, 412, 266, 480); c.closePath();
+      }, { fill: night ? "#3E2A1A" : "#6A482A", rimWidth: 1.4, outlineW: 1.4 });
+      craftPaperPiece(m, (c) => rr(c, 146, 514, 44, 66, 18), {
+        fill: night ? "#C88C28" : "#5A381C", rimWidth: 0.8, outlineW: 1.4, shadow: false,
+      });
+      m.strokeStyle = "#8C5828"; m.lineWidth = 6;
+      m.beginPath(); m.moveTo(114, 434); m.lineTo(86, 396); m.stroke();
+      craftPaperPiece(m, (c) => rr(c, 98, 424, 38, 22, 4), { fill: "#DDD8CE", rimWidth: 1.0, outlineW: 1.2, shadow: false });
+
+      // Center Elixir Collector crystal tank
+      craftPaperPiece(m, (c) => rr(c, 360, 422, 56, 68, 8), {
+        fill: "#E266F4", lightFill: "#FFAEFF", darkFill: "#A22EC4", rimWidth: 1.2, outlineW: 1.3,
+      });
+
+      // Right Golden Town Hall / Timber House with optional upgrade scaffolding
+      craftPaperPiece(m, (c) => rr(c, 464, 432, 188, 146, 8), {
+        fill: night ? "#7A522A" : "#C48844", rimWidth: 1.4, outlineW: 1.4,
+      });
+      craftPaperPiece(m, (c) => {
+        c.moveTo(444, 444); c.quadraticCurveTo(558, 356, 672, 444); c.closePath();
+      }, { fill: night ? "#8C6222" : "#E8A636", rimWidth: 1.4, outlineW: 1.4 });
+      m.fillStyle = night ? "#FFE278" : "#F6D478";
+      rr(m, 488, 486, 36, 36, 4); m.fill();
+      m.strokeStyle = "#6A421E"; m.lineWidth = 2.2; m.stroke();
+      craftPaperPiece(m, (c) => rr(c, 558, 496, 48, 82, 20), {
+        fill: "#6C4422", rimWidth: 0.8, outlineW: 1.4, shadow: false,
+      });
+      if (scaffold) {
+        m.strokeStyle = "#C69454"; m.lineWidth = 5;
+        for (const sx of [462, 556, 650]) { m.beginPath(); m.moveTo(sx, 368); m.lineTo(sx, 582); m.stroke(); }
+        for (const sy of [392, 470, 536]) { m.beginPath(); m.moveTo(454, sy); m.lineTo(660, sy); m.stroke(); }
+      }
+    }, 0, 0);
+
+    // Live pulsing neon-magenta Elixir glow aura
+    ctx.save();
+    const glowA = 0.24 + Math.sin(t * 4) * 0.08;
+    const eg = ctx.createRadialGradient(388, 456, 8, 388, 456, 74);
+    eg.addColorStop(0, `rgba(232, 92, 255, ${(glowA * 1.35).toFixed(3)})`);
+    eg.addColorStop(1, "rgba(232, 92, 255, 0)");
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(388, 456, 74, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Floating Elixir & Gold resource icons when village is active
+    if (!abandoned && !night) {
+      craftParticles(ctx, "resourceBubble", t, { x: 388, y: 368, type: "elixir" });
+      craftParticles(ctx, "resourceBubble", t, { x: 204, y: 392, type: "gold" });
+    }
+
+    // Glowing wooden lantern post (at night or waiting dusk!)
+    if (night || opts.lantern) {
+      const lx = 592, ly = 650;
+      ctx.strokeStyle = "#7A4C24"; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(lx, ly + 150); ctx.lineTo(lx, ly); ctx.stroke();
+      const lg = ctx.createRadialGradient(lx, ly - 18, 6, lx, ly - 18, 128);
+      lg.addColorStop(0, "rgba(255, 232, 124, 0.72)");
+      lg.addColorStop(0.45, "rgba(255, 198, 76, 0.25)");
+      lg.addColorStop(1, "rgba(255, 180, 60, 0)");
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly - 18, 128, 0, Math.PI * 2); ctx.fill();
+      craftPaperPiece(ctx, (c) => rr(c, lx - 22, ly - 46, 44, 52, 8), {
+        fill: "#FFF096", lightFill: "#FFFFCC", darkFill: "#E8BC44", rimWidth: 1.6, outlineW: 1.6,
+      });
+    }
+
+    // Cobwebs on abandoned huts!
+    if (abandoned) {
+      craftParticles(ctx, "cobweb", t, { x: 86, y: 468, r: 64 });
+      craftParticles(ctx, "cobweb", t, { x: 454, y: 432, r: 58 });
+    }
+  }
+
+  // 8. Coastal Dock & Attack Boat Diorama (00:04 farewell scene!)
+  function craftDockDiorama(ctx, opts = {}, t = 0) {
+    // Sky + soft clouds
+    storybookSky(ctx, { mood: "day" }, t);
+    // Vivid cerulean ocean with gentle animated ripple lines
+    const og = ctx.createLinearGradient(0, 355, 0, H);
+    og.addColorStop(0, "#4AA6DA"); og.addColorStop(0.5, "#2C78B6"); og.addColorStop(1, "#1C568C");
+    ctx.fillStyle = og; ctx.fillRect(0, 355, W, H - 355);
+    ctx.strokeStyle = "rgba(255,255,255,0.32)"; ctx.lineWidth = 3;
+    for (let i = 0; i < 9; i++) {
+      const wy = 410 + i * 92;
+      const wx = 340 + Math.sin(t * 1.8 + i) * 32 + (i % 3) * 84;
+      ctx.beginPath(); ctx.moveTo(wx - 36, wy); ctx.quadraticCurveTo(wx, wy - 7, wx + 36, wy); ctx.stroke();
+    }
+    // Curved sandy shore + green grass bluff on left
+    ctx.fillStyle = "#E8D2A2";
+    ctx.beginPath(); ctx.moveTo(0, 390); ctx.quadraticCurveTo(430, 560, 260, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#6AA824";
+    ctx.beginPath(); ctx.moveTo(0, 412); ctx.quadraticCurveTo(370, 560, 210, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    // Wooden pier jutting out into the ocean
+    craftPaperPiece(ctx, (c) => rr(c, 286, 514, 240, 28, 4), {
+      fill: "#9E6A38", rimWidth: 1.5, outlineW: 1.6,
+    });
+    for (let px = 310; px <= 500; px += 46) {
+      ctx.fillStyle = "#6C4420"; ctx.fillRect(px, 538, 12, 58);
+    }
+  }
+
   window.CrayonEngine = {
     W, H,
     mulberry32, adjustHex, easeInOutCubic,
@@ -5288,5 +6091,8 @@
     transitionTornWipeY, foregroundBokehProp,
     workshopDiorama, cozyLivingRoomDiorama, midnightBedroomDiorama, retroKitchenDiorama,
     ironCage, medicineProps,
+    // V11 Hand-Cut Paper-Craft Masterpiece Engine exports
+    craftPaperPiece, craftJointedLimb, craftHand, craftFace, craftParticles,
+    transitionDissolve, transitionIris, craftVillageDiorama, craftDockDiorama,
   };
 })();

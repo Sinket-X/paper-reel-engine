@@ -1117,10 +1117,40 @@
   }
 
   // Bottom White Torn-Paper Subtitle with Word-by-Word Crimson Highlight
-  function drawTornSubtitle(ctx, phrase, progress, cardIndex = 0, yCenter = 975) {
+  function drawTornSubtitle(ctx, phrase, progress, cardIndex = 0, yCenter = 975, opts = {}) {
     if (!phrase) return;
-    const words = phrase.trim().split(/\s+/);
-    const activeIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
+    // Supports plain string, or V11 Whisper/SRT cue object { words: [{ w, s, e }], time }
+    let words = [];
+    let activeIdx = 0;
+    let activeLocalP = 0.5;
+    if (typeof phrase === "object" && Array.isArray(phrase.words)) {
+      const cues = phrase.words;
+      const nowT = phrase.time ?? opts.time ?? 0;
+      words = cues.map((c) => String(c.w || c.word || "").replace(/\*/g, ""));
+      activeIdx = cues.length - 1;
+      for (let i = 0; i < cues.length; i++) {
+        if (nowT <= cues[i].e || i === cues.length - 1) {
+          activeIdx = i;
+          activeLocalP = Math.max(0, Math.min(1, (nowT - cues[i].s) / Math.max(0.05, cues[i].e - cues[i].s)));
+          break;
+        }
+      }
+      phrase = words.join(" ");
+    } else {
+      words = String(phrase).trim().split(/\s+/).map((w) => w.replace(/\*/g, ""));
+      const weights = words.map((w) => Math.max(2, w.replace(/[^A-Za-z0-9]/g, "").length) + 1.2);
+      const totalW = weights.reduce((a, b) => a + b, 0);
+      const target = Math.max(0, Math.min(0.9999, progress)) * totalW;
+      let acc = 0;
+      for (let i = 0; i < words.length; i++) {
+        if (target < acc + weights[i] || i === words.length - 1) {
+          activeIdx = i;
+          activeLocalP = Math.max(0, Math.min(1, (target - acc) / weights[i]));
+          break;
+        }
+        acc += weights[i];
+      }
+    }
 
     // Gentle pop-in during first 110ms of a card
     const pop = Math.min(1, progress * 9.5);
@@ -1165,11 +1195,19 @@
     ctx.stroke();
     ctx.restore();
 
-    // Render each word: active word in punchy crimson (#D11F1F), others in deep ink (#181818)
+    // Render each word: ONLY the active spoken word turns vivid crimson RED (#DF1E18) with subtle kinetic pop
     let curX = -totalTextW / 2;
     for (let i = 0; i < words.length; i++) {
-      ctx.fillStyle = i === activeIdx ? '#D42020' : '#181818';
-      ctx.fillText(words[i], curX, 2);
+      const isAct = i === activeIdx;
+      ctx.save();
+      ctx.translate(curX + wordWidths[i] * 0.5, 2);
+      if (isAct) {
+        const kPop = 1 + 0.055 * Math.sin(Math.min(1, activeLocalP * 2.4) * Math.PI);
+        ctx.scale(kPop, kPop);
+      }
+      ctx.fillStyle = isAct ? '#DF1E18' : '#181818';
+      ctx.fillText(words[i], -wordWidths[i] * 0.5, 0);
+      ctx.restore();
       curX += wordWidths[i] + spaceW;
     }
 
