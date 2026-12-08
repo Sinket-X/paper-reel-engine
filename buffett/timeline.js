@@ -6,7 +6,7 @@
   const { W, H } = CE;
 
   const wmParam = new URLSearchParams(window.location.search).get('wm');
-  if (wmParam) CE.setWatermark(wmParam);
+  if (wmParam !== null) CE.setWatermark(wmParam);
 
   const SHOTS = [
     { id: 's01_coinRoom', dur: 3.0, trans: { type: 'cut', dur: 0.05 , night: true },

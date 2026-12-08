@@ -1829,6 +1829,85 @@
     ctx.restore();
   }
 
+
+  // ---- CONFIGURABLE WATERMARK (default: @Sinket-X) --------------------------
+  let WATERMARK_TEXT = '@Sinket-X';
+  function setWatermark(text) {
+    if (text === undefined || text === null) return;
+    const cleaned = String(text).trim();
+    if (cleaned === '' || cleaned.toLowerCase() === 'none' || cleaned.toLowerCase() === 'off') {
+      WATERMARK_TEXT = '';
+    } else {
+      WATERMARK_TEXT = cleaned;
+    }
+  }
+  function getWatermark() { return WATERMARK_TEXT; }
+  function drawWatermark(ctx, opts = {}) {
+    const label = opts.text !== undefined ? opts.text : WATERMARK_TEXT;
+    if (!label) return;
+    ctx.save();
+    const x = opts.x ?? W * 0.5;
+    const y = opts.y ?? 898;
+    const size = opts.size ?? 28;
+    ctx.font = `${size}px "Anton", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(18, 12, 8, 0.30)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1;
+    ctx.globalAlpha = opts.alpha ?? 0.42;
+    ctx.fillStyle = opts.color || '#FAF6EC';
+    ctx.fillText(label.toUpperCase(), x, y);
+    ctx.restore();
+  }
+
+  // ---- CENTER PAPER RIP-OPEN TRANSITION (V9) --------------------------------
+  function transitionTornSplit(ctx, canvasA, canvasB, rawP) {
+    const q = easeInOutCubic(Math.max(0, Math.min(1, rawP)));
+    ctx.save();
+    const sB = 1.06 - q * 0.06;
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.scale(sB, sB);
+    ctx.translate(-W * 0.5, -H * 0.5);
+    ctx.drawImage(canvasB, 0, 0);
+    ctx.restore();
+    const rng = mulberry32(7331);
+    const seam = [];
+    for (let yy = -20; yy <= H + 20; yy += 28) {
+      seam.push([W * 0.5 + Math.sin(yy * 0.015) * 28 + (rng() - 0.5) * 34, yy]);
+    }
+    const sep = q * (W * 0.58 + 70);
+    const tilt = q * 0.045;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * sep, 0);
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.rotate(side * tilt);
+      ctx.translate(-W * 0.5, -H * 0.5);
+      const trace = (ox) => {
+        ctx.beginPath();
+        ctx.moveTo(side < 0 ? -80 : W + 80, -30);
+        for (const [sx, sy] of seam) ctx.lineTo(sx + ox, sy);
+        ctx.lineTo(side < 0 ? -80 : W + 80, H + 30);
+        ctx.closePath();
+      };
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 8, 6, 0.55)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetX = -side * 6;
+      trace(-side * 12);
+      ctx.fillStyle = '#FAF6EE';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      trace(0);
+      ctx.clip();
+      ctx.drawImage(canvasA, 0, 0);
+      ctx.restore();
+      ctx.restore();
+    }
+  }
+
   window.PaperEngine = {
     W,
     H,
@@ -1853,5 +1932,9 @@
     transitionWhipPan,
     transitionVehicleWipe,
     easeInOutCubic,
+    setWatermark,
+    getWatermark,
+    drawWatermark,
+    transitionTornSplit,
   };
 })();

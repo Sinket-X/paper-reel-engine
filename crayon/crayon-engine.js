@@ -54,54 +54,130 @@
   // Dense crosshatched paper weave — the watercolor-canvas texture that
   // covers every frame in the reference reels (two diagonal strokes families
   // + fiber dots, drawn with overlay blending at finish).
-  function paperWeaveCanvas() {
-    return getStatic('weave', W, H, (b, w, h) => {
-      const rng = mulberry32(40404);
-      b.lineCap = 'round';
-      // family 1: +45 deg light strokes
-      for (let i = 0; i < 2600; i++) {
-        const x = rng() * w;
-        const y = rng() * h;
-        const len = 6 + rng() * 16;
-        const a = Math.PI / 4 + (rng() - 0.5) * 0.14;
-        b.strokeStyle = `rgba(255, 252, 242, ${(0.05 + rng() * 0.07).toFixed(3)})`;
-        b.lineWidth = 1 + rng() * 1.6;
-        b.beginPath();
-        b.moveTo(x, y);
-        b.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
-        b.stroke();
+  // ---- V9: 300gsm Cold-Press Watercolor Paper Normal-Lit Emboss Map ---------
+  const V9_NOISE_N = 256;
+  const v9NoiseGrid = new Float32Array(V9_NOISE_N * V9_NOISE_N);
+  {
+    const rng = mulberry32(20260419);
+    for (let i = 0; i < v9NoiseGrid.length; i++) v9NoiseGrid[i] = rng();
+  }
+  function v9SampleNoise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const x0 = ((xi % V9_NOISE_N) + V9_NOISE_N) % V9_NOISE_N;
+    const y0 = ((yi % V9_NOISE_N) + V9_NOISE_N) % V9_NOISE_N;
+    const x1 = (x0 + 1) % V9_NOISE_N, y1 = (y0 + 1) % V9_NOISE_N;
+    const a = v9NoiseGrid[y0 * V9_NOISE_N + x0];
+    const b = v9NoiseGrid[y0 * V9_NOISE_N + x1];
+    const c = v9NoiseGrid[y1 * V9_NOISE_N + x0];
+    const d = v9NoiseGrid[y1 * V9_NOISE_N + x1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function v9Fbm(x, y, octaves = 4) {
+    let val = 0, amp = 0.5, freq = 1, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      val += amp * v9SampleNoise(x * freq, y * freq);
+      norm += amp;
+      amp *= 0.52;
+      freq *= 2.05;
+    }
+    return val / norm;
+  }
+
+  function watercolorPaperCanvas() {
+    return getStatic('watercolor_paper_v9', W, H, (b, w, h) => {
+      const img = b.createImageData(w, h);
+      const data = img.data;
+      const hmap = new Float32Array(w * h);
+      const rng = mulberry32(884217);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          // Cold-press 300gsm watercolor tooth: soft undulation + strong pebbly tooth + fine cotton grain
+          const coarse = v9Fbm(x * 0.020, y * 0.020, 3);
+          const pebble = v9Fbm(x * 0.145 + 17.3, y * 0.145 + 41.9, 3);
+          const fine = v9Fbm(x * 0.40 + 5.7, y * 0.40 + 29.1, 2);
+          const micro = (rng() - 0.5) * 0.18;
+          hmap[y * w + x] = coarse * 0.30 + pebble * 0.44 + fine * 0.20 + micro * 0.08;
+        }
       }
-      // family 2: -45 deg dark strokes
-      for (let i = 0; i < 2600; i++) {
-        const x = rng() * w;
-        const y = rng() * h;
-        const len = 6 + rng() * 16;
-        const a = -Math.PI / 4 + (rng() - 0.5) * 0.14;
-        b.strokeStyle = `rgba(58, 42, 30, ${(0.04 + rng() * 0.06).toFixed(3)})`;
-        b.lineWidth = 1 + rng() * 1.6;
-        b.beginPath();
-        b.moveTo(x, y);
-        b.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
-        b.stroke();
+      for (let y = 0; y < h; y++) {
+        const ym = Math.max(0, y - 1), yp = Math.min(h - 1, y + 1);
+        for (let x = 0; x < w; x++) {
+          const xm = Math.max(0, x - 1), xp = Math.min(w - 1, x + 1);
+          const dzdx = (hmap[y * w + xp] - hmap[y * w + xm]) * 3.1;
+          const dzdy = (hmap[yp * w + x] - hmap[ym * w + x]) * 3.1;
+          // Top-left directional studio raking light for velvety 300gsm cold-press watercolor relief
+          const shade = (-dzdx * 0.68 - dzdy * 0.72) * 148;
+          const tooth = (hmap[y * w + x] - 0.5) * 32;
+          const base = Math.max(0, Math.min(255, Math.round(128 + shade + tooth)));
+          const idx = (y * w + x) * 4;
+          data[idx] = Math.min(255, Math.max(0, base + 3));
+          data[idx + 1] = base;
+          data[idx + 2] = Math.min(255, Math.max(0, base - 3));
+          data[idx + 3] = 255;
+        }
       }
-      // fiber dots
-      for (let i = 0; i < 5200; i++) {
-        const x = rng() * w;
-        const y = rng() * h;
-        const dark = rng() > 0.55;
-        b.fillStyle = dark
-          ? `rgba(52, 38, 28, ${(0.03 + rng() * 0.05).toFixed(3)})`
-          : `rgba(255, 253, 244, ${(0.03 + rng() * 0.05).toFixed(3)})`;
+      b.putImageData(img, 0, 0);
+      // Organic cotton paper micro-fibers
+      b.strokeStyle = 'rgba(255, 250, 238, 0.11)';
+      b.lineWidth = 0.85;
+      for (let i = 0; i < 360; i++) {
+        const fx = rng() * w, fy = rng() * h;
+        const ang = rng() * Math.PI * 2, len = 3 + rng() * 9;
         b.beginPath();
-        b.arc(x, y, 0.6 + rng() * 1.3, 0, Math.PI * 2);
-        b.fill();
+        b.moveTo(fx, fy);
+        b.lineTo(fx + Math.cos(ang) * len, fy + Math.sin(ang) * len);
+        b.stroke();
       }
     });
   }
 
-  // Wet blotches (organic stains like the burrow floor)
+  function paperWeaveCanvas() {
+    return watercolorPaperCanvas();
+  }
+
+  function pageFrameVignetteCanvas() {
+    return getStatic('page_frame_vig_v9', W, H, (b, w, h) => {
+      // Soft charcoal-brown outer page frame shadow on all 4 sides (reference storybook border)
+      const topG = b.createLinearGradient(0, 0, 0, 95);
+      topG.addColorStop(0, 'rgba(24, 16, 10, 0.42)');
+      topG.addColorStop(0.45, 'rgba(24, 16, 10, 0.10)');
+      topG.addColorStop(1, 'rgba(24, 16, 10, 0)');
+      b.fillStyle = topG;
+      b.fillRect(0, 0, w, 95);
+
+      const botG = b.createLinearGradient(0, h, 0, h - 135);
+      botG.addColorStop(0, 'rgba(20, 14, 8, 0.48)');
+      botG.addColorStop(0.5, 'rgba(20, 14, 8, 0.12)');
+      botG.addColorStop(1, 'rgba(20, 14, 8, 0)');
+      b.fillStyle = botG;
+      b.fillRect(0, h - 135, w, 135);
+
+      const leftG = b.createLinearGradient(0, 0, 52, 0);
+      leftG.addColorStop(0, 'rgba(22, 14, 10, 0.36)');
+      leftG.addColorStop(1, 'rgba(22, 14, 10, 0)');
+      b.fillStyle = leftG;
+      b.fillRect(0, 0, 52, h);
+
+      const rightG = b.createLinearGradient(w, 0, w - 52, 0);
+      rightG.addColorStop(0, 'rgba(22, 14, 10, 0.36)');
+      rightG.addColorStop(1, 'rgba(22, 14, 10, 0)');
+      b.fillStyle = rightG;
+      b.fillRect(w - 52, 0, 52, h);
+
+      // Gentle radial corner darkening
+      const rg = b.createRadialGradient(w * 0.5, h * 0.48, w * 0.36, w * 0.5, h * 0.5, h * 0.68);
+      rg.addColorStop(0, 'rgba(24, 14, 8, 0)');
+      rg.addColorStop(0.76, 'rgba(24, 14, 8, 0.06)');
+      rg.addColorStop(1, 'rgba(20, 12, 8, 0.34)');
+      b.fillStyle = rg;
+      b.fillRect(0, 0, w, h);
+    });
+  }
+
   function blotchCanvas(key, seed, col, n = 9) {
-    return getStatic(key, W, H, (b) => {
+    return getStatic(`bl_${key}`, W, H, (b) => {
       const rng = mulberry32(seed);
       for (let i = 0; i < n; i++) {
         const x = rng() * W;
@@ -123,11 +199,11 @@
       const rng = mulberry32(31337);
       const img = b.createImageData(w, h);
       for (let i = 0; i < img.data.length; i += 4) {
-        const v = 118 + rng() * 74;
+        const v = 120 + rng() * 70;
         img.data[i] = v;
         img.data[i + 1] = v;
         img.data[i + 2] = v;
-        img.data[i + 3] = 22;
+        img.data[i + 3] = 18;
       }
       b.putImageData(img, 0, 0);
     });
@@ -137,16 +213,16 @@
     return getStatic(key, W, H, (b) => {
       const rng = mulberry32(seed);
       b.lineCap = 'round';
-      for (let i = 0; i < 150; i++) {
+      for (let i = 0; i < 140; i++) {
         const x = rng() * W;
         const y = rng() * H;
-        const len = 30 + rng() * 130;
+        const len = 30 + rng() * 120;
         const ang = (-0.35 + (rng() - 0.5) * 0.5) * Math.PI;
         const dark = rng() > 0.5;
         b.strokeStyle = dark
-          ? `rgba(44, 36, 58, ${(rng() * darkA).toFixed(3)})`
+          ? `rgba(44, 34, 28, ${(rng() * darkA).toFixed(3)})`
           : `rgba(255, 252, 240, ${(rng() * strokeA).toFixed(3)})`;
-        b.lineWidth = 5 + rng() * 14;
+        b.lineWidth = 4 + rng() * 11;
         b.beginPath();
         b.moveTo(x, y);
         b.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
@@ -155,56 +231,104 @@
     });
   }
 
-  function applyStorybookFinish(ctx, t, night = false) {
-    // soft warm glow bloom
-    const g = ctx.createRadialGradient(W * 0.5, H * 0.42, W * 0.1, W * 0.5, H * 0.45, W * 0.85);
-    g.addColorStop(0, 'rgba(255, 246, 224, 0.06)');
-    g.addColorStop(1, 'rgba(255, 246, 224, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    // THE paper-weave canvas texture over everything (overlay-style)
+  // V9 Master Finish: Cold-press watercolor paper emboss + clean mood lighting + storybook frame border.
+  // Supports both legacy boolean `night` and V9 options object:
+  //   { mood: 'day'|'golden'|'sunset'|'warmInterior'|'night', paperStrength, vignette, sunGlow }
+  function applyStorybookFinish(ctx, t, optsOrNight = false) {
+    const opts = typeof optsOrNight === 'boolean'
+      ? { mood: optsOrNight ? 'night' : 'day' }
+      : (optsOrNight || {});
+    const mood = opts.mood || (opts.night ? 'night' : 'day');
+    const paperStr = opts.paperStrength ?? 1.0;
+
+    // 1) Optional atmospheric backlit sun bloom (for golden/sunset emotional beats)
+    if (opts.sunGlow) {
+      const sg = opts.sunGlow;
+      const sx = sg.x ?? W * 0.5, sy = sg.y ?? H * 0.16, sr = sg.r ?? 440;
+      const sa = sg.alpha ?? 0.36;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const rg = ctx.createRadialGradient(sx, sy, sr * 0.05, sx, sy, sr);
+      rg.addColorStop(0, `rgba(255, 244, 198, ${(sa * 1.1).toFixed(3)})`);
+      rg.addColorStop(0.38, `rgba(255, 206, 118, ${(sa * 0.65).toFixed(3)})`);
+      rg.addColorStop(1, 'rgba(255, 180, 90, 0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // 2) Clean mood grading (NO muddy grey-brown wash in daylight!)
+    if (mood === 'night') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = 'rgba(154, 172, 204, 0.24)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else if (mood === 'golden' || mood === 'sunset') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.fillStyle = mood === 'golden' ? 'rgba(255, 212, 112, 0.24)' : 'rgba(255, 178, 134, 0.20)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else if (mood === 'warmInterior') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = 'rgba(232, 204, 168, 0.14)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else {
+      // Crisp daylight storybook warmth
+      ctx.save();
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.08)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // 3) THE signature 300gsm Cold-Press Watercolor Paper Normal-Lit Emboss!
+    const paper = watercolorPaperCanvas();
     ctx.save();
-    ctx.globalAlpha = 0.62;
+    ctx.globalAlpha = Math.min(1, 0.46 * paperStr);
     ctx.globalCompositeOperation = 'overlay';
-    ctx.drawImage(paperWeaveCanvas(), 0, 0);
+    ctx.drawImage(paper, 0, 0);
     ctx.restore();
+
     ctx.save();
-    ctx.globalAlpha = 0.30;
-    ctx.drawImage(paperWeaveCanvas(), 0, 0);
-    ctx.restore();
-    // muted film-print grade: warm mustard for day, cool slate for night
-    // (reference night frames grade COOL navy, never warm)
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = night ? 'rgba(158, 174, 198, 0.20)' : 'rgba(236, 214, 178, 0.20)';
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-    ctx.save();
+    ctx.globalAlpha = Math.min(1, 0.34 * paperStr);
     ctx.globalCompositeOperation = 'soft-light';
-    ctx.fillStyle = night ? 'rgba(126, 152, 192, 0.14)' : 'rgba(255, 226, 176, 0.14)';
-    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(paper, 0, 0);
     ctx.restore();
-    // film grain with subtle shimmer
+
+    // 4) Subtle 10fps stop-motion film grain shimmer
     ctx.save();
-    ctx.globalAlpha = 0.55;
-    const ox = Math.floor((t * 7) % 5) - 2;
-    const oy = Math.floor((t * 11) % 5) - 2;
+    ctx.globalAlpha = 0.34;
+    const qt = Math.floor(t * 10);
+    const ox = ((qt * 7) % 5) - 2;
+    const oy = ((qt * 11) % 5) - 2;
     ctx.drawImage(grainCanvas(), ox, oy);
     ctx.restore();
-    // heavy vignette (edges + corners pull in warm brown)
-    const rg = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.30, W * 0.5, H * 0.5, W * 0.92);
-    rg.addColorStop(0, 'rgba(30, 18, 12, 0)');
-    rg.addColorStop(0.72, 'rgba(30, 18, 12, 0.10)');
-    rg.addColorStop(1, 'rgba(26, 14, 10, 0.42)');
-    ctx.fillStyle = rg;
-    ctx.fillRect(0, 0, W, H);
-    const lg = ctx.createLinearGradient(0, 0, 0, H);
-    lg.addColorStop(0, 'rgba(28, 18, 14, 0.14)');
-    lg.addColorStop(0.22, 'rgba(28, 18, 14, 0)');
-    lg.addColorStop(0.85, 'rgba(28, 18, 14, 0)');
-    lg.addColorStop(1, 'rgba(28, 18, 14, 0.30)');
-    ctx.fillStyle = lg;
-    ctx.fillRect(0, 0, W, H);
+
+    // 5) Crisp storybook outer page border vignette
+    if (opts.vignette !== false) {
+      ctx.save();
+      ctx.globalAlpha = mood === 'warmInterior' ? 1.15 : 0.92;
+      ctx.drawImage(pageFrameVignetteCanvas(), 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // ---- V9 Depth-of-Field cached layer helper ---------------------------------
+  function drawDOFLayer(ctx, cacheKey, blurPx, drawFn, ox = 0, oy = 0) {
+    const pad = Math.ceil(blurPx * 3) + 10;
+    const layer = getStatic(`dof_${cacheKey}_${blurPx}`, W + pad * 2, H + pad * 2, (b) => {
+      b.save();
+      b.translate(pad, pad);
+      if (blurPx > 0.1) b.filter = `blur(${blurPx.toFixed(1)}px)`;
+      drawFn(b);
+      b.filter = 'none';
+      b.restore();
+    });
+    ctx.drawImage(layer, -pad + ox, -pad + oy);
   }
 
   // ---- scene backdrop helpers ------------------------------------------------
@@ -214,16 +338,16 @@
     g.addColorStop(1, bottom);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    ctx.drawImage(crayonTexCanvas(`tex_${seed}`, seed, 0.10, 0.05), 0, 0);
+    ctx.drawImage(crayonTexCanvas(`tex_${seed}`, seed, 0.08, 0.04), 0, 0);
     if (floorY > 0 && floorColor) {
       ctx.fillStyle = floorColor;
       ctx.fillRect(0, floorY, W, H - floorY);
       const fg = ctx.createLinearGradient(0, floorY, 0, H);
-      fg.addColorStop(0, 'rgba(0,0,0,0.16)');
+      fg.addColorStop(0, 'rgba(0,0,0,0.14)');
       fg.addColorStop(0.4, 'rgba(0,0,0,0)');
       ctx.fillStyle = fg;
       ctx.fillRect(0, floorY, W, H - floorY);
-      ctx.drawImage(crayonTexCanvas(`texf_${seed}`, seed + 1, 0.12, 0.07), 0, floorY, W, H - floorY, 0, floorY, W, H - floorY);
+      ctx.drawImage(crayonTexCanvas(`texf_${seed}`, seed + 1, 0.10, 0.05), 0, floorY, W, H - floorY, 0, floorY, W, H - floorY);
     }
   }
 
@@ -279,115 +403,140 @@
     }
   }
 
-  // ---- bold-outline toon primitives ------------------------------------------
+  // ---- V9 hand-inked watercolor-crayon painting primitives -------------------
   function lum6(hex) {
     let c = hex.replace('#', '');
     if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
     const num = parseInt(c, 16);
     return ((num >> 16) & 255) * 0.299 + ((num >> 8) & 255) * 0.587 + (num & 255) * 0.114;
   }
-  let hatchSeed7 = 9;
-  // V6 PAPER-CUTOUT EDGE: reference cutouts are paper pieces glued on paper —
-  // every shape shows a pale rim between the fill and the dark contour.
-  // Global flag setPaperEdge(true); per-call opt-out opts.paperEdge=false.
-  let PAPER_EDGE = true;
+
+  // V9 CRITICAL FIX: Reference storybook art has CLEAN charcoal-ink outlines
+  // without clunky thick white sticker halos around every limb! Opt-in via setPaperEdge(true) or opts.paperEdge=true.
+  let PAPER_EDGE = false;
   function setPaperEdge(on) { PAPER_EDGE = !!on; }
+
   function toonFill(ctx, pathFn, fill, opts = {}) {
     ctx.save();
     ctx.beginPath();
     pathFn(ctx);
     ctx.fillStyle = fill;
     ctx.fill();
-    // V7 PAPER CRAFT: crayon scribble hatch INSIDE the fill (Namang-style:
-    // shapes show hand-hatched texture, never flat digital color).
-    // NOTE: this Chromium build loses the current path across save/restore —
-    // so we REBUILD the path before EVERY stroke below.
-    const hatchOn = (opts.hatch !== false && PAPER_EDGE && opts.outline !== false) || opts.hatch === true;
+
+    // Soft interior colored-pencil / watercolor tooth texture (subtle, organic, never flat digital)
+    const hatchOn = opts.hatch !== false && (opts.outline !== false || opts.hatch === true);
     if (hatchOn) {
-      let hsh7 = 0;
-      if (typeof fill === 'string') for (let i = 0; i < fill.length; i++) hsh7 = (hsh7 * 31 + fill.charCodeAt(i)) >>> 0;
+      let hsh = 0;
+      if (typeof fill === 'string') for (let i = 0; i < fill.length; i++) hsh = (hsh * 31 + fill.charCodeAt(i)) >>> 0;
       ctx.save();
       ctx.beginPath();
       pathFn(ctx);
       ctx.clip();
-      const lb7 = typeof fill === 'string' && fill[0] === '#' ? lum6(fill) : 160;
-      const hc7 = lb7 > 150 ? 'rgba(46, 36, 30, 0.09)' : 'rgba(255, 250, 238, 0.11)';
-      const hr7 = mulberry32((hsh7 ^ 0x9e37) >>> 0);
-      ctx.strokeStyle = hc7;
+
+      // Gentle directional watercolor shading along bottom/right edge if requested
+      if (opts.shade !== false && typeof fill === 'string' && fill[0] === '#') {
+        const shadeA = opts.shadeAlpha ?? 0.12;
+        const sg = ctx.createLinearGradient(-80, -100, 90, 120);
+        sg.addColorStop(0, 'rgba(255, 252, 240, 0.10)');
+        sg.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+        sg.addColorStop(1, `rgba(42, 26, 16, ${shadeA})`);
+        ctx.fillStyle = sg;
+        ctx.fillRect(-500, -500, 1000, 1000);
+      }
+
+      // Fine vertical/angled colored-pencil tooth strokes (matches trousers/shirts/bus texture)
+      const lb = typeof fill === 'string' && fill[0] === '#' ? lum6(fill) : 160;
+      const hc = lb > 140 ? 'rgba(54, 38, 26, 0.075)' : 'rgba(255, 248, 232, 0.085)';
+      const hr = mulberry32((hsh ^ 0x9e37) >>> 0);
+      ctx.strokeStyle = hc;
       ctx.lineCap = 'round';
-      for (let i = 0; i < 3; i++) {
-        const x07 = -320 + hr7() * 640, y07 = -320 + hr7() * 640;
-        const len7 = 120 + hr7() * 220;
-        const ang7 = (0.60 + (hr7() - 0.5) * 0.26) * Math.PI;
-        ctx.lineWidth = 2.4 + hr7() * 2.0;
+      const verticalGrain = opts.verticalGrain === true;
+      const count = opts.hatchCount ?? (verticalGrain ? 10 : 4);
+      for (let i = 0; i < count; i++) {
+        const x0 = -240 + hr() * 480, y0 = -240 + hr() * 480;
+        const len = 90 + hr() * 180;
+        const ang = verticalGrain ? (Math.PI * 0.5 + (hr() - 0.5) * 0.08) : (0.58 + (hr() - 0.5) * 0.24) * Math.PI;
+        ctx.lineWidth = verticalGrain ? (1.4 + hr() * 1.4) : (2.2 + hr() * 1.8);
         ctx.beginPath();
-        ctx.moveTo(x07, y07);
-        ctx.quadraticCurveTo(x07 + Math.cos(ang7) * len7 * 0.5, y07 + Math.sin(ang7) * len7 * 0.5 + (hr7() - 0.5) * 18, x07 + Math.cos(ang7) * len7, y07 + Math.sin(ang7) * len7);
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(
+          x0 + Math.cos(ang) * len * 0.5 + (hr() - 0.5) * 8,
+          y0 + Math.sin(ang) * len * 0.5 + (hr() - 0.5) * 10,
+          x0 + Math.cos(ang) * len,
+          y0 + Math.sin(ang) * len
+        );
         ctx.stroke();
       }
       ctx.restore();
     }
+
     if (opts.paperEdge === true || (PAPER_EDGE && opts.paperEdge !== false && opts.outline !== false)) {
       ctx.beginPath();
       pathFn(ctx);
       ctx.strokeStyle = opts.paperEdgeColor || 'rgba(250, 246, 235, 0.85)';
-      ctx.lineWidth = (opts.outlineW || 3.2) + 4.2;
+      ctx.lineWidth = (opts.outlineW || 2.8) + 3.6;
       ctx.lineJoin = 'round';
       ctx.stroke();
     }
+
     if (opts.outline !== false) {
+      const ow = opts.outlineW || 2.6;
       ctx.beginPath();
       pathFn(ctx);
-      ctx.strokeStyle = opts.outlineColor || OUTLINE;
-      ctx.lineWidth = opts.outlineW || 3.2;
+      ctx.strokeStyle = opts.outlineColor || '#2C211B';
+      ctx.lineWidth = ow;
       ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       ctx.stroke();
-      // V7 hand-traced wobble: second slightly-offset pass = drawn-by-hand line
+      // Subtle organic hand-inked double pass (gives pencil/ink warmth without mess)
       ctx.save();
-      ctx.translate(1.0, -0.7);
-      ctx.globalAlpha = 0.30;
+      ctx.translate(0.65, -0.45);
+      ctx.globalAlpha = 0.24;
       ctx.beginPath();
       pathFn(ctx);
-      ctx.lineWidth = (opts.outlineW || 3.2) * 0.6;
+      ctx.lineWidth = ow * 0.58;
       ctx.stroke();
       ctx.restore();
     }
     ctx.restore();
   }
-  // V6: brass joint screw — the puppet pin the reference puppets show at
-  // shoulders / elbows / knees (brass dot + dark ring + glint).
+
+  // Brass joint pin (opt-in only in v9 via cfg.joints === true; off by default for clean storybook art)
   function jointScrew(ctx, x, y, r = 3.2) {
     ctx.save();
-    ctx.fillStyle = 'rgba(30, 24, 20, 0.30)';
-    ctx.beginPath(); ctx.arc(x + 0.9, y + 1.1, r + 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(30, 24, 20, 0.28)';
+    ctx.beginPath(); ctx.arc(x + 0.8, y + 1.0, r + 1.0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#A8825A';
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(58, 44, 34, 0.85)';
-    ctx.lineWidth = 1.3;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.fillStyle = 'rgba(255, 244, 220, 0.85)';
     ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.34, r * 0.32, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  // V6: drawn plaid/tweed fill clipped to a shape (reference tweed jacket).
-  function patternCheck(ctx, pathFn, small = false) {
+
+  // V9: Clean orthogonal plaid / check fabric pattern (exact match to yellow plaid blazer!)
+  function patternPlaid(ctx, pathFn, opts = {}) {
     ctx.save();
     ctx.beginPath();
     pathFn(ctx);
     ctx.clip();
-    const step = small ? 11 : 15;
-    ctx.strokeStyle = 'rgba(255, 250, 235, 0.20)';
-    ctx.lineWidth = 3.2;
-    for (let i = -440; i < 480; i += step) {
-      ctx.beginPath(); ctx.moveTo(i, -420); ctx.lineTo(i + 280, 420); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(i + 280, -420); ctx.lineTo(i, 420); ctx.stroke();
+    const stepX = opts.stepX ?? 18;
+    const stepY = opts.stepY ?? 18;
+    ctx.strokeStyle = opts.color || 'rgba(196, 134, 18, 0.45)';
+    ctx.lineWidth = opts.lineWidth ?? 2.2;
+    for (let x = -220; x <= 220; x += stepX) {
+      ctx.beginPath(); ctx.moveTo(x, -360); ctx.lineTo(x, 220); ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(40, 28, 20, 0.13)';
-    ctx.lineWidth = 1.6;
-    for (let i = -440 + step / 2; i < 480; i += step) {
-      ctx.beginPath(); ctx.moveTo(i, -420); ctx.lineTo(i + 280, 420); ctx.stroke();
+    for (let y = -360; y <= 220; y += stepY) {
+      ctx.beginPath(); ctx.moveTo(-220, y); ctx.lineTo(220, y); ctx.stroke();
     }
     ctx.restore();
+  }
+
+  function patternCheck(ctx, pathFn, small = false) {
+    patternPlaid(ctx, pathFn, { stepX: small ? 12 : 17, stepY: small ? 12 : 17 });
   }
 
   const rr = (c, x, y, w, h, r) => {
@@ -509,7 +658,7 @@
         c.quadraticCurveTo(ax + 20, ay + 9, ax + 12, ay + 9);
         c.closePath();
       }, shoeColor, { outlineW: 3 });
-      if (cfg.joints !== false) jointScrew(ctx, kx, ky, child ? 2.6 : 3.3);
+      if (cfg.joints === true) jointScrew(ctx, kx, ky, child ? 2.6 : 3.3);
     };
     leg(-1, sw2, true);
     leg(1, sw, false);
@@ -1128,11 +1277,48 @@
   // TYPOGRAPHY — torn caption strip w/ crimson keyword (*word* syntax),
   // yellow hook tag, red PART badge, configurable watermark.
   // ============================================================================
-  function drawTornCaption(ctx, phrase, prog, index, y = 1012) {
-    // Reference-exact: snug white torn strip at ~78% height, chunky torn edges,
-    // fixed crimson keyword (*word*), whole-strip spring pop, drop shadow.
-    // NO per-word cycling — the keyword is red from the first frame.
-    const parts = phrase.split(' ');
+  // ---- V9 High-Fidelity Jagged Torn-Paper Polygon Helper --------------------
+  function traceTornPaperRect(ctx, hw, hh, seed = 1, opts = {}) {
+    const rng = mulberry32(seed);
+    const stepX = opts.stepX ?? 12;
+    const stepY = opts.stepY ?? 9;
+    const ampX = opts.ampX ?? 5.5; // ragged tear depth on left/right edges
+    const ampY = opts.ampY ?? 4.0; // ragged tear depth on top/bottom edges
+    const nx = Math.max(8, Math.round((hw * 2) / stepX));
+    const ny = Math.max(4, Math.round((hh * 2) / stepY));
+    ctx.beginPath();
+    // Top edge (L -> R)
+    for (let i = 0; i <= nx; i++) {
+      const px = -hw + (hw * 2 * i) / nx;
+      const py = -hh + (rng() - 0.5) * ampY * 2 + Math.sin(i * 1.4) * (ampY * 0.28);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    // Right torn edge (T -> B)
+    for (let j = 1; j <= ny; j++) {
+      const py = -hh + (hh * 2 * j) / ny;
+      const px = hw + (rng() - 0.5) * ampX * 2.1;
+      ctx.lineTo(px, py);
+    }
+    // Bottom edge (R -> L)
+    for (let i = nx - 1; i >= 0; i--) {
+      const px = -hw + (hw * 2 * i) / nx;
+      const py = hh + (rng() - 0.5) * ampY * 2 + Math.cos(i * 1.3) * (ampY * 0.28);
+      ctx.lineTo(px, py);
+    }
+    // Left torn edge (B -> T)
+    for (let j = ny - 1; j >= 1; j--) {
+      const py = -hh + (hh * 2 * j) / ny;
+      const px = -hw + (rng() - 0.5) * ampX * 2.1;
+      ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  // Reference-exact torn-white subtitle strip: finely jagged 4-edge paper scrap,
+  // crisp drop shadow, snug dynamic width, pure black + scarlet crimson *keyword*.
+  function drawTornCaption(ctx, phrase, prog, index, y = 982) {
+    const parts = String(phrase || '').trim().split(/\s+/);
     const words = [];
     let redOn = false;
     for (const p of parts) {
@@ -1142,154 +1328,456 @@
       if (w.length > 0 && w[w.length - 1] === '*') { redOn = false; isRed = true; w = w.slice(0, -1); }
       if (w.length > 0) words.push({ w, red: isRed });
     }
+    if (!words.length) return;
+
     ctx.save();
-    ctx.font = '56px "Anton", sans-serif';
-    const spaceW = ctx.measureText(' ').width;
-    const totalW = words.reduce((a, o) => a + ctx.measureText(o.w).width, 0) + spaceW * (words.length - 1);
-    const stripW = Math.min(W - 64, totalW + 64);
-    const stripH = 92;
+    let fontSize = 54;
+    ctx.font = `${fontSize}px "Anton", sans-serif`;
+    let spaceW = ctx.measureText(' ').width;
+    let totalW = words.reduce((a, o) => a + ctx.measureText(o.w).width, 0) + spaceW * (words.length - 1);
+    const maxTextW = W - 110;
+    if (totalW > maxTextW) {
+      fontSize = Math.max(36, Math.floor(fontSize * (maxTextW / totalW)));
+      ctx.font = `${fontSize}px "Anton", sans-serif`;
+      spaceW = ctx.measureText(' ').width;
+      totalW = words.reduce((a, o) => a + ctx.measureText(o.w).width, 0) + spaceW * (words.length - 1);
+    }
+
+    const padX = words.length === 1 ? 34 : 42;
+    const stripW = Math.min(W - 44, totalW + padX * 2);
+    const stripH = Math.round(fontSize * 1.54);
     const cx = W / 2;
 
-    const rng = mulberry32(index * 977 + 5);
-    ctx.save();
+    // Snappy spring overshoot pop-in (0.84 -> 1.03 -> 1.0)
+    const ep = Math.min(1, Math.max(0, prog * 9));
+    const pop = ep < 0.72
+      ? 0.84 + (ep / 0.72) * 0.19
+      : 1.03 - ((ep - 0.72) / 0.28) * 0.03;
+
     ctx.translate(cx, y);
-    // spring pop of the whole strip
-    const pop = 1 - Math.pow(1 - Math.min(1, prog * 8), 3);
-    const sc = 0.88 + 0.12 * pop;
-    ctx.rotate(Math.sin(index * 2.3) * 0.016);
-    ctx.scale(sc, sc);
-    // torn path (chunky jagged top + bottom)
-    ctx.beginPath();
-    const hw = stripW / 2;
-    ctx.moveTo(-hw, -stripH / 2 + 3);
-    for (let i = 0; i <= 10; i++) ctx.lineTo(-hw + (stripW / 10) * i, -stripH / 2 + (rng() - 0.5) * 14);
-    ctx.lineTo(hw, stripH / 2 - 3);
-    for (let i = 10; i >= 0; i--) ctx.lineTo(-hw + (stripW / 10) * i, stripH / 2 + (rng() - 0.5) * 14);
-    ctx.closePath();
-    // drop shadow
+    ctx.rotate(Math.sin(index * 2.31) * 0.012);
+    ctx.scale(pop, pop);
+
+    // Crisp lifted paper drop shadow
     ctx.save();
-    ctx.translate(5, 7);
-    ctx.fillStyle = 'rgba(26, 16, 12, 0.30)';
+    ctx.shadowColor = 'rgba(14, 10, 8, 0.44)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 6;
+    traceTornPaperRect(ctx, stripW / 2, stripH / 2, Math.floor(index * 977 + 19), {
+      stepX: 11, stepY: 8, ampX: 5.5, ampY: 3.4,
+    });
+    ctx.fillStyle = '#FAF8F2';
     ctx.fill();
     ctx.restore();
-    // torn fiber under-layer + top paper
-    ctx.fillStyle = 'rgba(228, 219, 200, 0.9)';
-    ctx.fill();
+
+    // Subtle deckle fiber bevel along torn rim
     ctx.save();
-    ctx.translate(-2, -2);
-    ctx.fillStyle = '#F7F3EA';
-    ctx.fill();
+    traceTornPaperRect(ctx, stripW / 2, stripH / 2, Math.floor(index * 977 + 19), {
+      stepX: 11, stepY: 8, ampX: 5.5, ampY: 3.4,
+    });
+    ctx.strokeStyle = 'rgba(218, 210, 194, 0.75)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
     ctx.restore();
-    // solid text: black + fixed crimson keyword
-    ctx.font = '56px "Anton", sans-serif';
+
+    // Bold condensed typography: jet black + vivid scarlet keyword
+    ctx.font = `${fontSize}px "Anton", sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let wx = -totalW / 2;
     for (const o of words) {
       const m = ctx.measureText(o.w).width;
-      ctx.fillStyle = o.red ? '#C42020' : '#17121A';
+      ctx.fillStyle = o.red ? '#DF1C18' : '#0E0A0C';
       ctx.fillText(o.w, wx, 2);
       wx += m + spaceW;
     }
     ctx.restore();
+  }
+
+  // V9 Mid-scene floating ripped-paper callout label ('cream' | 'yellow' | 'dark')
+  // Exact match to "PRINCIPAL TAKAKURA", "GANGSTER?", "GANG KA BOSS?", "NAAM BHI FILMI!"
+  function drawCalloutTag(ctx, text, prog, opts = {}) {
+    const p = Math.max(0, Math.min(1, prog));
+    if (p <= 0) return;
+    const style = opts.style || 'yellow';
+    const fontSize = opts.fontSize ?? (style === 'cream' ? 32 : 34);
+    const seed = opts.seed ?? 404;
+
+    ctx.save();
+    ctx.font = `${fontSize}px "Anton", sans-serif`;
+    const tw = ctx.measureText(text).width;
+    const w = Math.max(opts.minW ?? 0, tw + (opts.padX ?? 44));
+    const h = opts.h ?? Math.round(fontSize * 1.68);
+    const cx = opts.x ?? W / 2;
+    const cy = opts.y ?? 160;
+
+    // Pop-in + optional fade out near end
+    const popIn = Math.min(1, p * 7);
+    const sc = popIn < 0.7 ? (0.4 + (popIn / 0.7) * 0.65) : (1.05 - ((popIn - 0.7) / 0.3) * 0.05);
+    const driftY = Math.sin(p * Math.PI * 2 + seed) * (opts.floatAmp ?? 3.5);
+    const alpha = opts.fadeOut && p > 0.85 ? Math.max(0, (1 - p) / 0.15) : 1;
+
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy + driftY);
+    ctx.rotate(rad(opts.tilt ?? -1.6));
+    ctx.scale(sc, sc);
+
+    const bg = style === 'dark' ? '#1E1A18'
+      : style === 'cream' ? '#ECE6D8'
+      : (opts.bg || '#F5D636');
+    const fg = style === 'dark' ? '#FAF7F0' : (opts.color || '#181412');
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(18, 12, 8, 0.34)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 5;
+    traceTornPaperRect(ctx, w / 2, h / 2, seed, { stepX: 14, stepY: 10, ampX: 3.4, ampY: 2.2 });
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, 2);
     ctx.restore();
   }
 
+  // Backward-compatible hook banner (upgraded to reference torn canary-yellow strip!)
   function drawHookTag(ctx, text, prog, opts = {}) {
+    const p = Math.max(0, Math.min(1, prog));
+    const pop = Math.min(1, p * 5);
+    const sc = pop < 0.75 ? (0.72 + (pop / 0.75) * 0.31) : (1.03 - ((pop - 0.75) / 0.25) * 0.03);
+    const fontSize = opts.fontSize ?? 48;
     ctx.save();
-    ctx.font = '36px "Anton", sans-serif';
+    ctx.font = `${fontSize}px "Anton", sans-serif`;
     const tw = ctx.measureText(text).width;
-    const w = tw + 46;
-    const h = 60;
+    const w = Math.min(W - 76, Math.max(opts.minW ?? 520, tw + 74));
+    const h = opts.h ?? 96;
     const cx = opts.x ?? W / 2;
-    const cy = opts.y ?? 100;
-    const pop = 1 - Math.pow(1 - Math.min(1, prog * 4), 3);
+    const cy = opts.y ?? 268;
     ctx.translate(cx, cy);
-    ctx.rotate(rad(opts.tilt ?? -2.5));
-    ctx.scale(pop, pop);
-    ctx.fillStyle = 'rgba(28, 20, 34, 0.3)';
-    rr(ctx, -w / 2 + 4, -h / 2 + 6, w, h, 10);
+    ctx.rotate(rad(opts.tilt ?? -1.5));
+    ctx.scale(sc, sc);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(18, 12, 8, 0.32)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 6;
+    traceTornPaperRect(ctx, w / 2, h / 2, 707, { stepX: 18, stepY: 12, ampX: 4.0, ampY: 2.6 });
+    ctx.fillStyle = opts.bg || '#F4DA36';
     ctx.fill();
-    ctx.fillStyle = '#F2C51C';
-    rr(ctx, -w / 2, -h / 2, w, h, 10);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(46, 38, 52, 0.35)';
-    ctx.lineWidth = 2;
-    rr(ctx, -w / 2, -h / 2, w, h, 10);
-    ctx.stroke();
-    ctx.fillStyle = '#181218';
+    ctx.restore();
+
+    ctx.fillStyle = opts.color || '#181412';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 0, 3);
     ctx.restore();
   }
 
-  function drawPartBadge(ctx, n, prog) {
+  // Reference-exact 12-point serrated/scalloped crimson PART seal badge!
+  function drawPartBadge(ctx, n, prog, opts = {}) {
+    const p = Math.max(0, Math.min(1, prog));
+    if (p <= 0) return;
+    const pop = Math.min(1, p * 6);
+    const sc = pop < 0.7 ? (0.2 + (pop / 0.7) * 0.88) : (1.08 - ((pop - 0.7) / 0.3) * 0.08);
+    const cx = opts.x ?? (W * 0.815);
+    const cy = opts.y ?? 160;
+    const outerR = opts.r ?? 56;
+    const innerR = outerR * 0.84;
+    const spikes = 12;
+
     ctx.save();
-    const pop = 1 - Math.pow(1 - Math.min(1, prog * 5), 3);
-    ctx.translate(W / 2 + 132, 56);
-    ctx.rotate(rad(8));
-    ctx.scale(pop, pop);
-    ctx.fillStyle = 'rgba(28, 20, 34, 0.3)';
-    ctx.beginPath(); ctx.arc(3, 5, 34, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#D8342C';
-    ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#F7F3EA';
-    ctx.lineWidth = 4;
-    ctx.stroke();
+    ctx.translate(cx, cy);
+    ctx.rotate(rad(opts.tilt ?? 9));
+    ctx.scale(sc, sc);
+
+    const traceSeal = (rOut, rIn) => {
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i * Math.PI) / spikes;
+        const r = i % 2 === 0 ? rOut : rIn;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(20, 10, 8, 0.34)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 5;
+    traceSeal(outerR + 2.5, innerR + 2.5);
+    ctx.fillStyle = '#FAF6EE';
+    ctx.fill();
+    ctx.restore();
+
+    traceSeal(outerR, innerR);
+    ctx.fillStyle = opts.color || '#DF2A20';
+    ctx.fill();
+
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '17px "Anton", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('PART', 0, -9);
-    ctx.font = '23px "Anton", sans-serif';
-    ctx.fillText(String(n), 0, 13);
+    ctx.font = `${Math.round(outerR * 0.42)}px "Anton", sans-serif`;
+    ctx.fillText(opts.label || 'PART', 0, -outerR * 0.26);
+    ctx.font = `${Math.round(outerR * 0.76)}px "Anton", sans-serif`;
+    ctx.fillText(String(n), 0, outerR * 0.25);
     ctx.restore();
   }
 
-  // ---- WATERMARK FEATURE (same style as the reels, own handle) --------------
-  let WATERMARK_TEXT = '@SINKETX';
+  // Complete 3-piece Opening Hook Stack (Exact match to ref_01_hook.png!):
+  // 1. Dark charcoal torn eyebrow strip ("KASUKABE KA SACH")
+  // 2. Wide canary-yellow torn main banner ("PRINCIPAL YA GANGSTER?")
+  // 3. Red 12-point scalloped PART seal badge overlapping top-right
+  function drawHookStack(ctx, opts = {}, prog = 1) {
+    const p = Math.max(0, Math.min(1, prog));
+    const fade = opts.fadeOut !== false && p > 0.88 ? Math.max(0, (1 - p) / 0.12) : 1;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    if (opts.eyebrow) {
+      drawCalloutTag(ctx, opts.eyebrow, Math.min(1, p * 2.2), {
+        style: 'dark',
+        x: opts.x ?? W / 2,
+        y: opts.eyebrowY ?? 154,
+        fontSize: 28,
+        padX: 30,
+        h: 48,
+        tilt: -0.6,
+        floatAmp: 0,
+        seed: 511,
+      });
+    }
+    if (opts.title) {
+      drawHookTag(ctx, opts.title, Math.min(1, p * 2.0), {
+        x: opts.x ?? W / 2,
+        y: opts.titleY ?? 262,
+        fontSize: opts.fontSize ?? 46,
+        tilt: opts.tilt ?? -1.6,
+        h: opts.titleH ?? 94,
+      });
+    }
+    if (opts.part !== undefined && opts.part !== null) {
+      drawPartBadge(ctx, opts.part, Math.max(0, (p - 0.06) * 2.2), {
+        x: opts.partX ?? W * 0.818,
+        y: opts.partY ?? 162,
+        r: opts.partR ?? 55,
+      });
+    }
+    ctx.restore();
+  }
+
+  // ---- CONFIGURABLE WATERMARK (default: @Sinket-X, exact ref placement) -----
+  let WATERMARK_TEXT = '@Sinket-X';
   function setWatermark(text) {
-    if (text) WATERMARK_TEXT = String(text);
+    if (text === undefined || text === null) return;
+    const cleaned = String(text).trim();
+    if (cleaned === '' || cleaned.toLowerCase() === 'none' || cleaned.toLowerCase() === 'off') {
+      WATERMARK_TEXT = '';
+    } else {
+      WATERMARK_TEXT = cleaned;
+    }
+  }
+  function getWatermark() {
+    return WATERMARK_TEXT;
   }
   function drawWatermark(ctx, opts = {}) {
+    const label = opts.text !== undefined ? opts.text : WATERMARK_TEXT;
+    if (!label) return;
     ctx.save();
-    ctx.globalAlpha = opts.alpha ?? 0.13;
-    ctx.font = `${opts.size ?? 34}px "Anton", sans-serif`;
-    ctx.fillStyle = opts.color || '#F7F3EA';
+    const x = opts.x ?? W / 2;
+    const y = opts.y ?? 898; // Directly above torn caption strip (70.2% H — exact reference placement!)
+    const size = opts.size ?? 28;
+    ctx.font = `${size}px "Anton", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(WATERMARK_TEXT, opts.x ?? W / 2, opts.y ?? H * 0.688);
+    // Subtle dark shadow + translucent warm cream text so it reads over both bright & dark scenes
+    ctx.shadowColor = 'rgba(18, 12, 8, 0.44)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1.5;
+    ctx.globalAlpha = opts.alpha ?? 0.52;
+    ctx.fillStyle = opts.color || '#FAF6EC';
+    ctx.fillText(label.toUpperCase(), x, y);
     ctx.restore();
   }
 
   // ============================================================================
-  // TRANSITIONS — torn vertical line / blur dissolve / whip / push
+  // V9 TORN-PAPER TRANSITIONS — jagged vertical wipe + iconic center rip-open!
   // ============================================================================
-  function transitionTornV(ctx, canvasA, canvasB, p) {
-    const q = Math.max(0, Math.min(1, p));
+  function buildJaggedVerticalSeam(baseX, seed = 909, step = 10, amp = 14) {
+    const rng = mulberry32(seed);
+    const pts = [];
+    for (let yy = -16; yy <= H + 16; yy += step) {
+      const coarse = Math.sin(yy * 0.022 + seed) * (amp * 0.55);
+      const jagged = (rng() - 0.5) * amp * 1.45;
+      pts.push([baseX + coarse + jagged, yy]);
+    }
+    return pts;
+  }
+
+  // Reference-exact jagged torn-paper vertical wipe (dir: 'right' L->R, or 'left' R->L)
+  function transitionTornWipe(ctx, canvasA, canvasB, p, dir = 'left') {
+    const q = easeInOutCubic(Math.max(0, Math.min(1, p)));
+    const x = dir === 'right'
+      ? (-45 + q * (W + 90))
+      : (W + 45 - q * (W + 90));
+    const seam = buildJaggedVerticalSeam(x, dir === 'right' ? 911 : 909, 10, 14);
+
+    // Draw incoming scene B behind, or outgoing scene A clipped along torn edge
     ctx.drawImage(canvasB, 0, 0);
-    const x = -30 + q * (W + 60);
-    if (x < W) {
+
+    // Cast soft paper shadow from the overlapping torn sheet onto Scene B
+    ctx.save();
+    ctx.beginPath();
+    if (dir === 'right') {
+      ctx.moveTo(W + 40, -20);
+      for (let i = 0; i < seam.length; i++) ctx.lineTo(seam[i][0], seam[i][1]);
+      ctx.lineTo(W + 40, H + 20);
+    } else {
+      ctx.moveTo(-40, -20);
+      for (let i = 0; i < seam.length; i++) ctx.lineTo(seam[i][0], seam[i][1]);
+      ctx.lineTo(-40, H + 20);
+    }
+    ctx.closePath();
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(18, 12, 8, 0.42)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetX = dir === 'right' ? -6 : 6;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = '#F7F3EA';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.clip();
+    ctx.drawImage(canvasA, 0, 0);
+    ctx.restore();
+
+    // Crisp white torn deckle paper fiber lip right along the rip edge
+    ctx.save();
+    ctx.beginPath();
+    const lip = dir === 'right' ? -11 : 11;
+    const rng2 = mulberry32(417);
+    for (let i = 0; i < seam.length; i++) {
+      const [sx, sy] = seam[i];
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    for (let i = seam.length - 1; i >= 0; i--) {
+      const [sx, sy] = seam[i];
+      ctx.lineTo(sx + lip + (rng2() - 0.5) * 6, sy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#FAF7F0';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60, 48, 38, 0.20)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function transitionTornV(ctx, canvasA, canvasB, p) {
+    transitionTornWipe(ctx, canvasA, canvasB, p, 'right');
+  }
+
+  // ICONIC CENTER PAPER RIP-OPEN (ref_sheet2 frame 17 — "NARAM DIL THA" -> Poster room!)
+  // Scene A literally rips down the vertical center along a dramatic zigzag tear
+  // and pulls apart left & right with crisp white deckle edges revealing Scene B!
+  function transitionTornSplit(ctx, canvasA, canvasB, p) {
+    const q = easeInOutCubic(Math.max(0, Math.min(1, p)));
+    // Slight settle zoom on incoming Scene B underneath
+    ctx.save();
+    const sB = 1.06 - q * 0.06;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(sB, sB);
+    ctx.translate(-W / 2, -H / 2);
+    ctx.drawImage(canvasB, 0, 0);
+    ctx.restore();
+
+    // Build dramatic jagged center tear line
+    const rng = mulberry32(7331);
+    const seam = [];
+    for (let yy = -20; yy <= H + 20; yy += 28) {
+      const zig = Math.sin(yy * 0.015) * 28 + (rng() - 0.5) * 34;
+      seam.push([W * 0.5 + zig, yy]);
+    }
+
+    const sep = q * (W * 0.58 + 70);
+    const tilt = q * 0.045;
+
+    const drawHalf = (side) => {
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, 0, W - x, H);
+      ctx.translate(side * sep, 0);
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.rotate(side * tilt);
+      ctx.translate(-W * 0.5, -H * 0.5);
+
+      // Build clipped half polygon
+      const traceHalf = (offsetX = 0) => {
+        ctx.beginPath();
+        if (side < 0) {
+          ctx.moveTo(-80, -30);
+          for (let i = 0; i < seam.length; i++) ctx.lineTo(seam[i][0] + offsetX, seam[i][1]);
+          ctx.lineTo(-80, H + 30);
+        } else {
+          ctx.moveTo(W + 80, -30);
+          for (let i = 0; i < seam.length; i++) ctx.lineTo(seam[i][0] + offsetX, seam[i][1]);
+          ctx.lineTo(W + 80, H + 30);
+        }
+        ctx.closePath();
+      };
+
+      // White torn paper deckle lip + shadow sticking out past the tear
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 8, 6, 0.55)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetX = -side * 6;
+      ctx.shadowOffsetY = 4;
+      traceHalf(-side * 12);
+      ctx.fillStyle = '#FAF6EE';
+      ctx.fill();
+      ctx.restore();
+
+      // Clipped Scene A half
+      ctx.save();
+      traceHalf(0);
       ctx.clip();
       ctx.drawImage(canvasA, 0, 0);
       ctx.restore();
-    }
-    const rng = mulberry32(909);
+
+      ctx.restore();
+    };
+
+    drawHalf(-1);
+    drawHalf(1);
+  }
+
+  // Smooth zoom-in cross-blend (e.g. exterior bus zooming into interior cutaway)
+  function transitionZoomCut(ctx, canvasA, canvasB, p) {
+    const q = easeInOutCubic(Math.max(0, Math.min(1, p)));
     ctx.save();
-    ctx.fillStyle = '#F7F3EA';
-    ctx.beginPath();
-    ctx.moveTo(x - 9, -10);
-    for (let yy = -10; yy <= H + 10; yy += 26) ctx.lineTo(x - 9 + (rng() - 0.5) * 15, yy);
-    for (let yy = H + 10; yy >= -10; yy -= 26) ctx.lineTo(x + 9 + (rng() - 0.5) * 15, yy);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(46, 38, 52, 0.22)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    const sA = 1 + q * 0.28;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(sA, sA);
+    ctx.translate(-W / 2, -H / 2);
+    ctx.drawImage(canvasA, 0, 0);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = q;
+    const sB = 1.12 - q * 0.12;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(sB, sB);
+    ctx.translate(-W / 2, -H / 2);
+    ctx.drawImage(canvasB, 0, 0);
     ctx.restore();
   }
 
@@ -2570,6 +3058,1314 @@
     ctx.restore();
   }
 
+
+  // ============================================================================
+  // V9 STORYBOOK WATERCOLOR PUPPET ENGINE (drawStoryChar)
+  // Built directly from deep visual analysis of classic illustrated Hindi reels:
+  // - Clean charcoal ink outlines (no clunky white limb sticker halos)
+  // - Expressive adult ('rect'/'oval'/'round') & chibi kid proportions
+  // - Jointed elbow-seam arms, textured coiled perm / swoop / buzz / pigtail hair
+  // - Tinted rectangular glasses, anime/dot/squint/happy eyes, comic FX
+  // - Full acting poses: walk, run, fall, sit, drive, wave, cheer, carryChild
+  // ============================================================================
+  function drawStoryChar(ctx, cfg = {}, pose = {}, t = 0) {
+    const x = cfg.x ?? W * 0.5;
+    const yBase = cfg.y ?? 880;
+    const sc = cfg.scale ?? 1.0;
+    const isKid = cfg.bodyType === 'kid' || !!cfg.child;
+    const flipX = pose.flipX || cfg.flipX ? -1 : 1;
+    const seed = cfg.seed ?? 11;
+
+    const skin = cfg.skin || (isKid ? '#F9DFC2' : '#F3BE8E');
+    const skinShade = adjustHex(skin, -18);
+    const hair = cfg.hair || '#463529';
+    const topColor = cfg.topColor || (isKid ? '#5EB8E5' : '#F7DA3B');
+    const innerColor = cfg.innerColor || '#3D4866';
+    const pantsColor = cfg.pantsColor || (isKid ? '#E89548' : '#735334');
+    const shoeColor = cfg.shoeColor || (isKid ? '#8B7B6B' : '#4E3929');
+    const headShape = cfg.headShape || (isKid ? 'round' : 'rect');
+    const eyeStyle = pose.eyeStyle || cfg.eyeStyle || (isKid ? 'anime' : 'squint');
+    const mood = pose.mood || 'neutral';
+    const hairstyle = cfg.hairstyle || (isKid ? 'crop' : 'perm');
+
+    const walking = !!(pose.walk || pose.run);
+    const cadence = pose.run ? 9.5 : 6.2;
+    const runAmp = pose.run ? 1.55 : 1.0;
+    const bounce = pose.cheer
+      ? Math.abs(Math.sin(t * 7.5 + seed)) * 11
+      : walking
+        ? Math.abs(Math.sin(t * cadence + seed)) * (pose.run ? 10 : 5.5)
+        : Math.sin(t * 2.4 + seed) * 1.6;
+
+    // 10fps stop-motion organic paper boil (subtle, never jittery)
+    const qt = Math.floor(t * 10);
+    const jr = mulberry32(seed * 733 + qt * 13);
+    const jx = (jr() - 0.5) * 1.4;
+    const jy = (jr() - 0.5) * 1.2;
+
+    ctx.save();
+    ctx.translate(x + jx, yBase + jy - (pose.fall ? 0 : bounce * sc));
+    if (pose.fall) {
+      ctx.translate(0, -18 * sc);
+      ctx.rotate(rad(pose.fallAngle ?? -84));
+    } else if (pose.tilt) {
+      ctx.rotate(rad(pose.tilt));
+    }
+    ctx.scale(sc * flipX, sc);
+
+    // Grounded soft watercolor contact shadow
+    if (!pose.noShadow && !pose.sit && !pose.fall) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(34, 24, 16, 0.24)';
+      ell(ctx, 0, 4, isKid ? 44 : 62, isKid ? 10 : 13);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Proportions (feet at y = 0)
+    const P = isKid
+      ? {
+          legTop: -62, legW: 13, hipW: 36,
+          torsoTop: -124, torsoBot: -56, torsoW: 40,
+          headCY: -168, headRX: 46, headRY: 44,
+          shoX: 38, shoY: -116, upperL: 28, foreL: 24, armW: 10.5,
+        }
+      : {
+          legTop: -146, legW: 16, hipW: 54,
+          torsoTop: -316, torsoBot: -136, torsoW: 66,
+          headCY: -380, headRX: 56, headRY: 66,
+          shoX: 60, shoY: -302, upperL: 66, foreL: 58, armW: 14.5,
+        };
+
+    const sitDrop = pose.sit ? (isKid ? 24 : 56) : 0;
+    const stride = walking ? Math.sin(t * cadence + seed) * (isKid ? 18 : 26) * runAmp : 0;
+
+    // ---- 1. LEGS & SHOES ---------------------------------------------------
+    const drawLeg = (side, sw) => {
+      const hx = side * (isKid ? 15 : 22);
+      const hy = P.legTop + sitDrop;
+      const fx = hx + sw;
+      const fy = pose.sit ? hy + (isKid ? 32 : 52) : -8;
+
+      if (isKid) {
+        // Shorts leg + bare shin + sock + shoe
+        const shortEndY = hy + 22;
+        toonFill(ctx, (c) => {
+          c.moveTo(hx - 14, hy); c.lineTo(hx + 14, hy);
+          c.lineTo(hx + sw * 0.35 + 13, shortEndY); c.lineTo(hx + sw * 0.35 - 13, shortEndY);
+          c.closePath();
+        }, pantsColor, { outlineW: 2.3, verticalGrain: true });
+        // Bare shin
+        toonFill(ctx, (c) => caps(c, hx + sw * 0.35, shortEndY - 2, fx, fy - 4, 7.5, 6.5), skin, { outlineW: 2.2 });
+        // Cute white sock + sneaker
+        toonFill(ctx, (c) => ell(ctx, fx + side * 4, fy + 4, 15, 7.5), shoeColor, { outlineW: 2.3 });
+      } else {
+        // Tall tapered crayon-textured trousers (vertical colored-pencil grain!)
+        toonFill(ctx, (c) => {
+          c.moveTo(hx - P.legW, hy);
+          c.lineTo(hx + P.legW, hy);
+          c.lineTo(fx + P.legW * 0.84, fy);
+          c.lineTo(fx - P.legW * 0.84, fy);
+          c.closePath();
+        }, pantsColor, { outlineW: 2.5, verticalGrain: true, hatchCount: 12 });
+        // Rounded slip-on shoe
+        toonFill(ctx, (c) => {
+          c.moveTo(fx - 17, fy + 8);
+          c.quadraticCurveTo(fx - 18, fy - 5, fx, fy - 5);
+          c.quadraticCurveTo(fx + 22, fy - 4, fx + 22, fy + 5);
+          c.quadraticCurveTo(fx + 20, fy + 10, fx - 14, fy + 10);
+          c.closePath();
+        }, shoeColor, { outlineW: 2.4 });
+      }
+    };
+    drawLeg(-1, -stride);
+    drawLeg(1, stride);
+
+    // ---- 2. TORSO / OUTFIT -------------------------------------------------
+    const tTop = P.torsoTop + sitDrop;
+    const tBot = P.torsoBot + sitDrop;
+    const torsoPath = (c) => {
+      if (isKid) {
+        rr(c, -P.torsoW, tTop, P.torsoW * 2, tBot - tTop, 16);
+      } else {
+        // Boxy storybook blazer / cardigan silhouette (exact Principal Takakura shape!)
+        c.moveTo(-P.torsoW, tTop + 14);
+        c.quadraticCurveTo(-P.torsoW, tTop, -P.torsoW + 18, tTop);
+        c.lineTo(P.torsoW - 18, tTop);
+        c.quadraticCurveTo(P.torsoW, tTop, P.torsoW, tTop + 14);
+        c.lineTo(P.torsoW + 3, tBot - 16);
+        c.quadraticCurveTo(P.torsoW + 2, tBot, P.torsoW - 18, tBot);
+        c.lineTo(-P.torsoW + 18, tBot);
+        c.quadraticCurveTo(-P.torsoW - 2, tBot, -P.torsoW - 3, tBot - 16);
+        c.closePath();
+      }
+    };
+    toonFill(ctx, torsoPath, topColor, { outlineW: 2.6, verticalGrain: !cfg.plaid });
+
+    // Optional plaid check grid (Principal Takakura's yellow check blazer!)
+    if (cfg.plaid || cfg.check) {
+      patternPlaid(ctx, torsoPath, {
+        stepX: isKid ? 12 : 18,
+        stepY: isKid ? 12 : 18,
+        color: cfg.plaidColor || 'rgba(196, 134, 18, 0.50)',
+        lineWidth: 2.1,
+      });
+    }
+
+    // Outfit layer details
+    const topStyle = cfg.top || (isKid ? 'tee' : 'blazer');
+    if (topStyle === 'blazer' && !isKid) {
+      // Inner turtleneck / navy shirt strip right down center
+      const inW = 22;
+      toonFill(ctx, (c) => {
+        rr(c, -inW, tTop + 2, inW * 2, tBot - tTop - 10, 4);
+      }, innerColor, { outlineW: 2.1, verticalGrain: true });
+      // Crisp blazer lapels
+      ctx.strokeStyle = '#2C211B';
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-inW - 14, tTop + 2); ctx.lineTo(-inW - 2, tTop + 48); ctx.lineTo(-inW - 2, tBot - 2);
+      ctx.moveTo(inW + 14, tTop + 2); ctx.lineTo(inW + 2, tTop + 48); ctx.lineTo(inW + 2, tBot - 2);
+      ctx.stroke();
+      // Optional tiny white pocket tag (signature detail on Takakura's right jacket pocket!)
+      if (cfg.pocketTag) {
+        toonFill(ctx, (c) => rr(c, P.torsoW - 16, tBot - 38, 12, 18, 3), '#FAF6EE', { outlineW: 1.8 });
+      }
+    } else if (topStyle === 'vest' && !isKid) {
+      // Elder neighbor green knit vest over white shirt
+      toonFill(ctx, (c) => {
+        c.moveTo(-24, tTop); c.lineTo(0, tTop + 44); c.lineTo(24, tTop); c.closePath();
+      }, innerColor || '#FAF5EA', { outlineW: 2.0 });
+    } else if (topStyle === 'apron' && !isKid) {
+      // Housewife pale yellow apron over pink cardigan
+      toonFill(ctx, (c) => rr(c, -36, tTop + 24, 72, tBot - tTop - 12, 10), cfg.apronColor || '#F6E89A', { outlineW: 2.2 });
+      toonFill(ctx, (c) => rr(c, -16, tBot - 52, 32, 24, 5), adjustHex(cfg.apronColor || '#F6E89A', -10), { outlineW: 1.8 });
+    } else if (isKid && cfg.collar) {
+      // Cute rounded kid Peter-Pan collar (Kazama / Nene!)
+      toonFill(ctx, (c) => {
+        c.arc(-11, tTop + 6, 11, 0, Math.PI * 2);
+        c.arc(11, tTop + 6, 11, 0, Math.PI * 2);
+      }, '#FAF7F0', { outlineW: 1.9 });
+    }
+
+    // ---- 3. JOINTED TWO-SEGMENT ARMS WITH CURVED ELBOW SEAM ----------------
+    const drawArm = (side, angDeg, elbowDeg) => {
+      const sx = side * P.shoX;
+      const sy = P.shoY + sitDrop;
+      const a1 = rad(90 - side * angDeg);
+      const ex = sx + Math.cos(a1) * P.upperL;
+      const ey = sy + Math.sin(a1) * P.upperL;
+      const a2 = a1 + rad(side * elbowDeg);
+      const wx = ex + Math.cos(a2) * P.foreL;
+      const wy = ey + Math.sin(a2) * P.foreL;
+      const sleeveCol = cfg.sleeveColor || topColor;
+
+      const uPath = (c) => caps(c, sx, sy, ex, ey, P.armW, P.armW * 0.92);
+      const fPath = (c) => caps(c, ex, ey, wx, wy, P.armW * 0.92, P.armW * 0.80);
+
+      toonFill(ctx, uPath, sleeveCol, { outlineW: 2.4 });
+      if (cfg.plaid || cfg.check) patternPlaid(ctx, uPath, { stepX: 16, stepY: 16, color: cfg.plaidColor || 'rgba(196, 134, 18, 0.45)', lineWidth: 1.8 });
+
+      toonFill(ctx, fPath, isKid && topStyle === 'tee' ? skin : sleeveCol, { outlineW: 2.4 });
+      if ((cfg.plaid || cfg.check) && !isKid) patternPlaid(ctx, fPath, { stepX: 16, stepY: 16, color: cfg.plaidColor || 'rgba(196, 134, 18, 0.45)', lineWidth: 1.8 });
+
+      // Rounded storybook mitten hand
+      toonFill(ctx, (c) => ell(ctx, wx, wy + 2, P.armW * 0.96, P.armW * 0.92), skin, { outlineW: 2.3 });
+    };
+
+    const armWalk = walking ? Math.sin(t * cadence + seed) * 26 * runAmp : 0;
+    let armL = pose.armL ?? (pose.cheer ? 128 : pose.drive ? -48 : pose.carryChild ? -32 : pose.reachOut ? 62 : 6 + armWalk);
+    let armR = pose.armR ?? (pose.cheer ? 128 : pose.wave ? 118 + Math.sin(t * 9) * 18 : pose.drive ? 58 : pose.handOnHip ? 44 : pose.carryChild ? -32 : 6 - armWalk);
+    let elbowL = pose.elbowL ?? (pose.cheer ? -16 : pose.carryChild ? 78 : pose.reachOut ? -14 : 10);
+    let elbowR = pose.elbowR ?? (pose.cheer ? -16 : pose.wave ? -24 : pose.handOnHip ? 98 : pose.carryChild ? 78 : 10);
+
+    drawArm(-1, armL, elbowL);
+    if (!pose.carryChild) drawArm(1, armR, elbowR);
+
+    // Optional carried sleeping child cradled in arms (exact match to ref_06_center_tear.png!)
+    if (pose.carryChild) {
+      ctx.save();
+      ctx.translate(6, tTop + 44);
+      ctx.rotate(rad(-5 + Math.sin(t * 2.2) * 1.6));
+      const cCfg = typeof pose.carryChild === "object" ? pose.carryChild : {};
+      // Sleeping kid horizontal torso + shorts
+      toonFill(ctx, (c) => rr(c, -16, -24, 68, 50, 16), cCfg.topColor || "#F7E76D", { outlineW: 2.3 });
+      toonFill(ctx, (c) => rr(c, 42, -20, 30, 42, 8), cCfg.pantsColor || "#5EB5C4", { outlineW: 2.2 });
+      // Tiny dangling legs + white sneakers
+      toonFill(ctx, (c) => caps(c, 70, -9, 92, -13, 6.5, 5.5), "#F9DFC2", { outlineW: 2.0 });
+      toonFill(ctx, (c) => caps(c, 70, 12, 92, 16, 6.5, 5.5), "#F9DFC2", { outlineW: 2.0 });
+      toonFill(ctx, (c) => ell(c, 98, -13, 11, 6.5), "#FAF6EE", { outlineW: 2.0 });
+      toonFill(ctx, (c) => ell(c, 98, 16, 11, 6.5), "#FAF6EE", { outlineW: 2.0 });
+      // Sleeping kid big round head resting on left
+      toonFill(ctx, (c) => ell(c, -48, -2, 40, 36), "#F9E6CD", { outlineW: 2.4 });
+      toonFill(ctx, (c) => {
+        c.arc(-48, -2, 40, Math.PI * 0.65, Math.PI * 1.48);
+        c.quadraticCurveTo(-62, -2, -66, 28);
+        c.closePath();
+      }, cCfg.hair || "#6E4C32", { outlineW: 2.2 });
+      // Peaceful closed eyes & tiny smile
+      ctx.strokeStyle = "#2C211B";
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(-50, -12, 6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-50, 8, 6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-28, -2, 4.5, -Math.PI * 0.3, Math.PI * 0.3); ctx.stroke();
+      // Two gentle cradling adult hands supporting beneath child shoulder & back!
+      toonFill(ctx, (c) => ell(c, -16, 22, 14, 13), skin, { outlineW: 2.2 });
+      toonFill(ctx, (c) => ell(c, 32, 22, 14, 13), skin, { outlineW: 2.2 });
+      ctx.restore();
+    }
+
+    // ---- 3b. Subtle neck tuck connecting head snugly to collar -------------
+    toonFill(ctx, (c) => rr(c, isKid ? -10 : -15, tTop - 16, isKid ? 20 : 30, 24, 6), skinShade, { outlineW: 2.0, hatch: false });
+
+    // ---- 4. HEAD, EARS, HAIR, FACE, GLASSES, COMIC FX ----------------------
+    ctx.save();
+    const headY = P.headCY + sitDrop;
+    ctx.translate(0, headY);
+    ctx.rotate(rad((pose.headTilt ?? 0) + Math.sin(t * 2.1 + seed) * 1.1));
+
+    // Side ears
+    toonFill(ctx, (c) => ell(c, -P.headRX - 3, 2, 10, 14), skin, { outlineW: 2.3 });
+    toonFill(ctx, (c) => ell(c, P.headRX + 3, 2, 10, 14), skin, { outlineW: 2.3 });
+
+    // Head silhouette
+    const headPath = (c) => {
+      if (headShape === 'rect') {
+        rr(c, -P.headRX, -P.headRY, P.headRX * 2, P.headRY * 2, 28);
+      } else if (headShape === 'square') {
+        rr(c, -P.headRX, -P.headRY * 0.92, P.headRX * 2, P.headRY * 1.84, 20);
+      } else if (headShape === 'bean') {
+        // Classic Shinchan slight cheek puff silhouette
+        c.moveTo(-P.headRX * 0.88, -P.headRY * 0.4);
+        c.quadraticCurveTo(-P.headRX, -P.headRY, 0, -P.headRY);
+        c.quadraticCurveTo(P.headRX, -P.headRY, P.headRX * 0.92, -P.headRY * 0.25);
+        c.quadraticCurveTo(P.headRX * 1.08, P.headRY * 0.5, P.headRX * 0.65, P.headRY * 0.94);
+        c.quadraticCurveTo(0, P.headRY * 1.04, -P.headRX * 0.72, P.headRY * 0.92);
+        c.quadraticCurveTo(-P.headRX * 1.12, P.headRY * 0.48, -P.headRX * 0.88, -P.headRY * 0.4);
+        c.closePath();
+      } else {
+        ell(c, 0, 0, P.headRX, P.headRY);
+      }
+    };
+    toonFill(ctx, headPath, skin, { outlineW: 2.7, shadeAlpha: 0.14 });
+
+    // Optional rosy cheek blush ovals
+    if (cfg.blush || isKid) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(235, 132, 118, 0.28)';
+      ell(ctx, -P.headRX * 0.56, P.headRY * 0.22, P.headRX * 0.20, P.headRY * 0.12);
+      ctx.fill();
+      ell(ctx, P.headRX * 0.56, P.headRY * 0.22, P.headRX * 0.20, P.headRY * 0.12);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Optional gaunt cheek lines + chin stubble dots (Principal Takakura signature!)
+    if (cfg.cheekLines) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(138, 86, 52, 0.42)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-P.headRX * 0.42, -2); ctx.quadraticCurveTo(-P.headRX * 0.48, 22, -P.headRX * 0.36, 42);
+      ctx.moveTo(P.headRX * 0.42, -2); ctx.quadraticCurveTo(P.headRX * 0.48, 22, P.headRX * 0.36, 42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (cfg.stubble) {
+      const srng = mulberry32(seed * 419);
+      ctx.fillStyle = 'rgba(66, 44, 30, 0.55)';
+      for (let i = 0; i < 16; i++) {
+        const sx = (srng() - 0.5) * P.headRX * 1.2;
+        const sy = P.headRY * 0.44 + srng() * P.headRY * 0.42;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.2 + srng() * 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ---- 5. TEXTURED STORYBOOK HAIR ----------------------------------------
+    const hr = P.headRX;
+    const hyTop = -P.headRY;
+    if (hairstyle === 'perm' || hairstyle === 'curly') {
+      // Iconic coiled perm-curl afro dome (exact Principal Takakura!)
+      const domePath = (c) => {
+        c.moveTo(-hr - 6, hyTop + 34);
+        c.quadraticCurveTo(-hr - 12, hyTop - 22, 0, hyTop - 26);
+        c.quadraticCurveTo(hr + 12, hyTop - 22, hr + 6, hyTop + 34);
+        c.quadraticCurveTo(hr * 0.5, hyTop + 42, hr * 0.25, hyTop + 26);
+        c.quadraticCurveTo(0, hyTop + 14, -hr * 0.25, hyTop + 26);
+        c.quadraticCurveTo(-hr * 0.5, hyTop + 42, -hr - 6, hyTop + 34);
+        c.closePath();
+      };
+      toonFill(ctx, domePath, hair, { outlineW: 2.5, hatch: false });
+      // Dense coiled spiral curl texture with light warm highlight rims!
+      ctx.save();
+      ctx.beginPath(); domePath(ctx); ctx.clip();
+      const crng = mulberry32(seed * 613);
+      for (let row = -18; row <= 36; row += 10) {
+        for (let col = -hr - 4; col <= hr + 4; col += 12) {
+          const cx = col + (row % 20 === 0 ? 0 : 5) + (crng() - 0.5) * 3;
+          const cy = hyTop + row + (crng() - 0.5) * 3;
+          ctx.strokeStyle = 'rgba(242, 224, 198, 0.52)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 5.2, Math.PI * 1.05, Math.PI * 2.05);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(26, 16, 10, 0.58)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(cx, cy + 2, 4.6, 0.1, Math.PI * 0.95);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (hairstyle === 'crop') {
+      // Classic Shinchan dark short crop
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr * 0.96, hyTop + 34);
+        c.quadraticCurveTo(-hr * 0.95, hyTop - 8, 0, hyTop - 10);
+        c.quadraticCurveTo(hr * 0.95, hyTop - 8, hr * 0.96, hyTop + 34);
+        c.quadraticCurveTo(hr * 0.65, hyTop + 18, 0, hyTop + 18);
+        c.quadraticCurveTo(-hr * 0.65, hyTop + 18, -hr * 0.96, hyTop + 34);
+        c.closePath();
+      }, hair, { outlineW: 2.4 });
+    } else if (hairstyle === 'swoop') {
+      // Swept spiky wave quiff (Kazama-style!)
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr * 0.95, hyTop + 30);
+        c.quadraticCurveTo(-hr * 1.15, hyTop - 22, -hr * 0.25, hyTop - 26);
+        c.quadraticCurveTo(hr * 0.35, hyTop - 10, hr * 1.18, hyTop - 22);
+        c.quadraticCurveTo(hr * 1.0, hyTop + 14, hr * 0.85, hyTop + 28);
+        c.quadraticCurveTo(0, hyTop + 14, -hr * 0.95, hyTop + 30);
+        c.closePath();
+      }, hair, { outlineW: 2.4 });
+    } else if (hairstyle === 'buzz') {
+      // Rounded buzz-cut cap (Masao-style!)
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr * 0.94, hyTop + 26);
+        c.quadraticCurveTo(-hr * 0.85, hyTop - 8, 0, hyTop - 10);
+        c.quadraticCurveTo(hr * 0.85, hyTop - 8, hr * 0.94, hyTop + 26);
+        c.quadraticCurveTo(0, hyTop + 18, -hr * 0.94, hyTop + 26);
+        c.closePath();
+      }, hair, { outlineW: 2.3 });
+    } else if (hairstyle === 'pigtails') {
+      // Twin round side pigtails + bangs (Nene-style!)
+      toonFill(ctx, (c) => ell(c, -hr - 14, hyTop + 36, 17, 13, -0.3), hair, { outlineW: 2.3 });
+      toonFill(ctx, (c) => ell(c, hr + 14, hyTop + 36, 17, 13, 0.3), hair, { outlineW: 2.3 });
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr * 0.98, hyTop + 36);
+        c.quadraticCurveTo(-hr * 0.95, hyTop - 12, 0, hyTop - 12);
+        c.quadraticCurveTo(hr * 0.95, hyTop - 12, hr * 0.98, hyTop + 36);
+        c.lineTo(hr * 0.4, hyTop + 18);
+        c.lineTo(0, hyTop + 26);
+        c.lineTo(-hr * 0.4, hyTop + 18);
+        c.closePath();
+      }, hair, { outlineW: 2.4 });
+    } else if (hairstyle === 'baldElder') {
+      // Balding elder with grey side puffs
+      toonFill(ctx, (c) => ell(c, -hr + 2, hyTop + 42, 12, 22), hair, { outlineW: 2.2 });
+      toonFill(ctx, (c) => ell(c, hr - 2, hyTop + 42, 12, 22), hair, { outlineW: 2.2 });
+      // Subtle forehead wrinkle lines
+      ctx.strokeStyle = 'rgba(92, 66, 46, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-24, hyTop + 22); ctx.lineTo(24, hyTop + 22);
+      ctx.moveTo(-18, hyTop + 29); ctx.lineTo(18, hyTop + 29);
+      ctx.stroke();
+    } else if (hairstyle === 'housewifeBun') {
+      // Curly dark bangs + twin cute top knots
+      toonFill(ctx, (c) => ell(c, -hr * 0.65, hyTop + 4, 11, 9), hair, { outlineW: 2.1 });
+      toonFill(ctx, (c) => ell(c, hr * 0.65, hyTop + 4, 11, 9), hair, { outlineW: 2.1 });
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr, hyTop + 36);
+        c.quadraticCurveTo(-hr * 0.95, hyTop - 10, 0, hyTop - 10);
+        c.quadraticCurveTo(hr * 0.95, hyTop - 10, hr, hyTop + 36);
+        c.quadraticCurveTo(0, hyTop + 22, -hr, hyTop + 36);
+        c.closePath();
+      }, hair, { outlineW: 2.4 });
+    } else {
+      // Clean general storybook side-part / short hair
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr * 0.98, hyTop + 38);
+        c.quadraticCurveTo(-hr * 1.0, hyTop - 16, 0, hyTop - 16);
+        c.quadraticCurveTo(hr * 1.0, hyTop - 16, hr * 0.98, hyTop + 38);
+        c.quadraticCurveTo(hr * 0.35, hyTop + 14, -hr * 0.25, hyTop + 26);
+        c.quadraticCurveTo(-hr * 0.65, hyTop + 22, -hr * 0.98, hyTop + 38);
+        c.closePath();
+      }, hair, { outlineW: 2.4 });
+    }
+
+    // Optional driver cap / hat
+    if (cfg.hat === 'driverCap') {
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr - 4, hyTop + 24);
+        c.quadraticCurveTo(-hr * 0.9, hyTop - 18, 0, hyTop - 18);
+        c.quadraticCurveTo(hr * 0.9, hyTop - 18, hr + 4, hyTop + 24);
+        c.closePath();
+      }, '#3E4B64', { outlineW: 2.4 });
+      toonFill(ctx, (c) => {
+        c.moveTo(-hr - 8, hyTop + 24);
+        c.quadraticCurveTo(0, hyTop + 16, hr + 18, hyTop + 26);
+        c.quadraticCurveTo(0, hyTop + 32, -hr - 8, hyTop + 24);
+        c.closePath();
+      }, '#272F40', { outlineW: 2.2 });
+    }
+
+    // ---- 6. EYES, BROWS, GLASSES, NOSE & MOUTH -----------------------------
+    const eyY = isKid ? -2 : -10;
+    const eyeSep = isKid ? 16 : 21;
+    const blinkPhase = (t * 0.35 + seed * 0.71) % 1;
+    const isBlink = pose.eyesClosed || (blinkPhase > 0.94 && blinkPhase < 0.985);
+    const activeEye = isBlink ? 'closed' : (mood === 'laugh' || mood === 'happy' || mood === 'warmSmile' ? 'happy' : eyeStyle);
+
+    // Custom face hook if provided (v8.1 compatibility!)
+    if (cfg.likeness === 'custom' && typeof cfg.customFace === 'function') {
+      cfg.customFace(ctx, {
+        hy: 0, eyY, ER: P.headRX * 0.85, headR: P.headRX,
+        hair, skin, OUTLINE: '#2C211B', ell, toonFill, adjustHex, cfg, pose, t,
+      });
+    } else {
+      // Expressive Brows
+      const browY = eyY - (isKid ? 16 : 24) - (pose.browLift ?? 0) * 4;
+      const stern = mood === 'frown' || mood === 'stern' || mood === 'angry';
+      const worried = mood === 'worried' || mood === 'scared';
+      ctx.save();
+      ctx.strokeStyle = cfg.browColor || '#2C211B';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = cfg.thickBrows ? 9.5 : (isKid ? 3.4 : 6.2);
+      for (const s of [-1, 1]) {
+        const bx = s * eyeSep;
+        ctx.beginPath();
+        if (stern) {
+          ctx.moveTo(bx - s * 13, browY + 3);
+          ctx.lineTo(bx + s * 13, browY - 5);
+        } else if (worried) {
+          ctx.moveTo(bx - s * 11, browY - 4);
+          ctx.lineTo(bx + s * 11, browY + 3);
+        } else if (mood === 'laugh' || mood === 'happy' || mood === 'warmSmile') {
+          ctx.arc(bx, browY + 6, 12, Math.PI * 1.15, Math.PI * 1.85);
+        } else {
+          ctx.moveTo(bx - 10, browY);
+          ctx.quadraticCurveTo(bx, browY - 4, bx + 10, browY);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Eyes
+      ctx.save();
+      ctx.strokeStyle = '#241B16';
+      ctx.fillStyle = '#241B16';
+      ctx.lineCap = 'round';
+      for (const s of [-1, 1]) {
+        const ex = s * eyeSep + (pose.lookX ?? 0) * 3;
+        const ey = eyY + (pose.lookY ?? 0) * 2;
+        if (activeEye === 'happy') {
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.arc(ex, ey + 4, 10, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.stroke();
+        } else if (activeEye === 'closed') {
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(ex, ey - 2, 9, Math.PI * 0.15, Math.PI * 0.85);
+          ctx.stroke();
+        } else if (activeEye === 'squint') {
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(ex - 11, ey - 1);
+          ctx.lineTo(ex + 11, ey + (s < 0 ? 2 : -2));
+          ctx.stroke();
+        } else if (activeEye === 'wide') {
+          ctx.fillStyle = '#FFFFFF';
+          ell(ctx, ex, ey, 11, 12);
+          ctx.fill();
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.fillStyle = '#1E1614';
+          ell(ctx, ex + (pose.lookX ?? 0) * 2, ey, 4.5, 5);
+          ctx.fill();
+        } else if (activeEye === 'dot') {
+          ell(ctx, ex, ey, 4.2, 4.8);
+          ctx.fill();
+        } else {
+          // Classic charming anime storybook oval with white specular sparkle
+          ell(ctx, ex, ey, 7.2, 8.8);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ell(ctx, ex - 2.2, ey - 2.8, 2.6, 3.0);
+          ctx.fill();
+          ctx.fillStyle = '#241B16';
+        }
+      }
+      ctx.restore();
+
+      // Optional Glasses (coral-tinted rectangular = exact Principal Takakura!)
+      if (cfg.glasses) {
+        ctx.save();
+        if (cfg.glasses === 'tintedRect' || cfg.glasses === 'rect') {
+          const tint = cfg.glasses === 'tintedRect'
+            ? (cfg.glassesTint || 'rgba(232, 124, 106, 0.34)')
+            : 'rgba(235, 246, 255, 0.25)';
+          const gw = 38, gh = 26, gy = eyY - 12;
+          for (const s of [-1, 1]) {
+            const gx = s < 0 ? (-eyeSep - gw * 0.56) : (eyeSep - gw * 0.44);
+            ctx.fillStyle = tint;
+            rr(ctx, gx, gy, gw, gh, 5);
+            ctx.fill();
+            ctx.strokeStyle = '#3A281E';
+            ctx.lineWidth = 2.5;
+            rr(ctx, gx, gy, gw, gh, 5);
+            ctx.stroke();
+          }
+          // Bridge & temples
+          ctx.strokeStyle = '#3A281E';
+          ctx.lineWidth = 2.3;
+          ctx.beginPath();
+          ctx.moveTo(-4, eyY - 2); ctx.lineTo(4, eyY - 2);
+          ctx.moveTo(-P.headRX, eyY - 5); ctx.lineTo(-eyeSep - gw * 0.56, eyY - 2);
+          ctx.moveTo(P.headRX, eyY - 5); ctx.lineTo(eyeSep + gw * 0.56, eyY - 2);
+          ctx.stroke();
+        } else if (cfg.glasses === 'round') {
+          ctx.strokeStyle = '#3A2C22';
+          ctx.lineWidth = 2.4;
+          for (const s of [-1, 1]) {
+            ctx.fillStyle = 'rgba(240, 248, 255, 0.26)';
+            ctx.beginPath(); ctx.arc(s * eyeSep, eyY, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+          ctx.beginPath(); ctx.moveTo(-6, eyY); ctx.lineTo(6, eyY); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Subtle storybook nose
+    if (!isKid) {
+      ctx.strokeStyle = 'rgba(72, 46, 30, 0.55)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(0, eyY + 12);
+      ctx.lineTo(2, eyY + 24);
+      ctx.lineTo(-3, eyY + 26);
+      ctx.stroke();
+    }
+
+    // Optional mustache (neighborhood grandpa!)
+    if (cfg.mustache) {
+      toonFill(ctx, (c) => ell(c, 0, eyY + 30, 18, 6), cfg.hair || '#665E58', { outlineW: 1.8 });
+    }
+
+    // Expressive Mouths
+    const mY = isKid ? 14 : 26;
+    ctx.save();
+    ctx.strokeStyle = '#2A1E18';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    if (mood === 'laugh') {
+      // Big joyful D-shaped open laugh mouth with terracotta interior + pink tongue!
+      const mw = isKid ? 20 : 26;
+      const mh = isKid ? 22 : 26;
+      ctx.beginPath();
+      ctx.moveTo(-mw, mY - 4);
+      ctx.lineTo(mw, mY - 4);
+      ctx.quadraticCurveTo(mw * 0.9, mY + mh, 0, mY + mh);
+      ctx.quadraticCurveTo(-mw * 0.9, mY + mh, -mw, mY - 4);
+      ctx.closePath();
+      ctx.fillStyle = '#9C3B30';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#E57A74';
+      ell(ctx, 0, mY + mh * 0.85, mw * 0.65, mh * 0.45);
+      ctx.fill();
+      ctx.restore();
+      ctx.stroke();
+    } else if (mood === 'warmSmile' || mood === 'smile' || mood === 'happy') {
+      ctx.beginPath();
+      ctx.arc(0, mY - 8, isKid ? 12 : 16, Math.PI * 0.16, Math.PI * 0.84);
+      ctx.stroke();
+    } else if (mood === 'frown' || mood === 'stern' || mood === 'angry') {
+      ctx.beginPath();
+      ctx.arc(0, mY + 14, isKid ? 11 : 17, Math.PI * 1.18, Math.PI * 1.82);
+      ctx.stroke();
+    } else if (mood === 'shock' || mood === 'scared') {
+      ctx.fillStyle = '#8F3934';
+      ell(ctx, 0, mY + 2, 9, 11);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-10, mY);
+      ctx.quadraticCurveTo(0, mY + 3, 10, mY);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Comic FX (embarrassed sweat drop, anger cross-vein!)
+    const fx = pose.fx || cfg.fx;
+    if (fx === 'sweat') {
+      const sy = -P.headRY + 30 + Math.sin(t * 7) * 3;
+      toonFill(ctx, (c) => {
+        c.moveTo(P.headRX - 4, sy - 14);
+        c.quadraticCurveTo(P.headRX + 10, sy + 4, P.headRX - 4, sy + 12);
+        c.quadraticCurveTo(P.headRX - 18, sy + 4, P.headRX - 4, sy - 14);
+        c.closePath();
+      }, '#E4F4FF', { outlineW: 2.0 });
+    } else if (fx === 'anger') {
+      const ax = -P.headRX + 8, ay = -P.headRY + 26;
+      const pulse = 1 + Math.sin(t * 14) * 0.14;
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.scale(pulse, pulse);
+      ctx.strokeStyle = '#D8261E';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(4, -12); ctx.quadraticCurveTo(4, -4, 12, -4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore(); // end head
+    ctx.restore(); // end char
+  }
+
+  // ============================================================================
+  // V9 4-PLANE CINEMATIC STORYBOOK DIORAMA KITS
+  // Exact match to reference schoolyard, Japanese street, cutaway bus & poster room!
+  // ============================================================================
+  function storybookSky(ctx, opts = {}, t = 0) {
+    const mood = opts.mood || 'day';
+    const palettes = {
+      day: ['#9BC0D4', '#C6DCE8', '#E9F0F0'],
+      peach: ['#C798A6', '#E5B8A0', '#F7DDB4'],
+      sunset: ['#D68B6B', '#F0B674', '#FDE3A0'],
+      golden: ['#D89D46', '#F4C466', '#FCE69C'],
+      dusk: ['#6E7A9C', '#B496A6', '#E8B89A'],
+      night: ['#1B243C', '#283658', '#3B4E74'],
+    };
+    const [c0, c1, c2] = opts.colors || palettes[mood] || palettes.day;
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.68);
+    g.addColorStop(0, c0);
+    g.addColorStop(0.55, c1);
+    g.addColorStop(1, c2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H * 0.72);
+
+    // Optional radiant glowing sun disk + atmospheric backlight halo
+    if (opts.sun) {
+      const sx = opts.sun.x ?? W * 0.5;
+      const sy = opts.sun.y ?? 210;
+      const sr = opts.sun.r ?? 82;
+      const halo = ctx.createRadialGradient(sx, sy, sr * 0.25, sx, sy, sr * 4.4);
+      halo.addColorStop(0, 'rgba(255, 250, 214, 0.92)');
+      halo.addColorStop(0.26, 'rgba(255, 232, 162, 0.56)');
+      halo.addColorStop(0.65, 'rgba(255, 198, 114, 0.18)');
+      halo.addColorStop(1, 'rgba(255, 190, 100, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, W, H * 0.8);
+    }
+
+    // Soft hand-painted blurred watercolor clouds drifting gently
+    const cloudCol = mood === 'day' ? 'rgba(252, 248, 238, 0.55)'
+      : mood === 'golden' || mood === 'sunset' ? 'rgba(232, 186, 128, 0.44)'
+      : 'rgba(250, 232, 212, 0.36)';
+    const drift = (t * 8) % (W + 260);
+    drawDOFLayer(ctx, `clouds_${mood}`, 6, (b) => {
+      b.fillStyle = cloudCol;
+      const drawCloud = (cx, cy, s) => {
+        b.beginPath();
+        b.ellipse(cx, cy, 86 * s, 32 * s, 0, 0, Math.PI * 2);
+        b.ellipse(cx - 42 * s, cy + 8 * s, 52 * s, 24 * s, 0, 0, Math.PI * 2);
+        b.ellipse(cx + 46 * s, cy + 6 * s, 56 * s, 26 * s, 0, 0, Math.PI * 2);
+        b.fill();
+      };
+      drawCloud(190, 120, 1.0);
+      drawCloud(560, 200, 0.85);
+      drawCloud(360, 310, 0.72);
+    }, (drift * 0.18) % 60 - 30, 0);
+  }
+
+  function blurTreeCanopy(ctx, opts = {}) {
+    const y = opts.y ?? 580;
+    const seed = opts.seed ?? 21;
+    const blurPx = opts.blur ?? 2.4;
+    const tint = opts.warm ? '#8EA34C' : '#6E9A3F';
+    const darkTint = opts.warm ? '#586E2B' : '#466D28';
+    const hiTint = opts.warm ? '#B4C466' : '#8EB952';
+
+    drawDOFLayer(ctx, `trees_${seed}_${y}_${opts.warm ? 1 : 0}`, blurPx, (b) => {
+      const rng = mulberry32(seed * 97);
+      // Soft wooden trunks first
+      for (let i = 0; i < 6; i++) {
+        const tx = 40 + i * 135 + (rng() - 0.5) * 34;
+        b.fillStyle = '#7A5438';
+        b.fillRect(tx - 16, y + 60, 32, 210);
+      }
+      // Lush overlapping watercolor foliage puffs (NO harsh black outlines!)
+      for (let i = 0; i < 20; i++) {
+        const cx = -40 + (i / 19) * (W + 80) + (rng() - 0.5) * 44;
+        const cy = y + (rng() - 0.5) * 140;
+        const r = 68 + rng() * 58;
+        const g = b.createRadialGradient(cx - r * 0.25, cy - r * 0.3, r * 0.1, cx, cy, r);
+        g.addColorStop(0, hiTint);
+        g.addColorStop(0.58, tint);
+        g.addColorStop(1, darkTint);
+        b.fillStyle = g;
+        b.beginPath();
+        b.arc(cx, cy, r, 0, Math.PI * 2);
+        b.fill();
+      }
+    }, opts.ox ?? 0, opts.oy ?? 0);
+
+    // Optional blurred overhanging foreground branch in top-right corner (signature reference framing!)
+    if (opts.cornerBranch) {
+      drawDOFLayer(ctx, `branch_${seed}`, 6.5, (b) => {
+        b.strokeStyle = '#5E4026';
+        b.lineWidth = 22;
+        b.lineCap = 'round';
+        b.beginPath();
+        b.moveTo(W + 30, 320);
+        b.quadraticCurveTo(W - 90, 370, W - 180, 410);
+        b.stroke();
+        b.fillStyle = 'rgba(92, 126, 48, 0.85)';
+        b.beginPath(); b.arc(W - 40, 290, 92, 0, Math.PI * 2); b.fill();
+        b.beginPath(); b.arc(W - 110, 355, 68, 0, Math.PI * 2); b.fill();
+      }, opts.ox ? opts.ox * 1.3 : 0, 0);
+    }
+  }
+
+  function picketFence(ctx, opts = {}) {
+    const y = opts.y ?? 735;
+    const h = opts.h ?? 108;
+    const blurPx = opts.blur ?? 2.0;
+    drawDOFLayer(ctx, `fence_${y}_${h}`, blurPx, (b) => {
+      b.fillStyle = '#EFE9DD';
+      b.strokeStyle = 'rgba(130, 114, 96, 0.52)';
+      b.lineWidth = 2;
+      // Horizontal rails
+      b.fillRect(-20, y + 26, W + 40, 14);
+      b.fillRect(-20, y + h - 30, W + 40, 14);
+      // Pointed pickets
+      for (let x = -12; x <= W + 24; x += 38) {
+        b.beginPath();
+        b.moveTo(x, y + 16);
+        b.lineTo(x + 12, y);
+        b.lineTo(x + 24, y + 16);
+        b.lineTo(x + 24, y + h);
+        b.lineTo(x, y + h);
+        b.closePath();
+        b.fill();
+        b.stroke();
+      }
+    }, opts.ox ?? 0, 0);
+  }
+
+  // Signature Bottom Foreground Diorama Frame (curb, red ball, bucket+shovel, chalk, stones, flowered olive hedge!)
+  function playgroundForeground(ctx, opts = {}) {
+    const curbY = opts.curbY ?? 948;
+    const hedgeY = opts.hedgeY ?? 1126;
+    const ox = opts.ox ?? 0;
+
+    ctx.save();
+    ctx.translate(ox, 0);
+
+    // Warm sandy play-strip below main path
+    const sandG = ctx.createLinearGradient(0, curbY, 0, H);
+    sandG.addColorStop(0, '#BEA178');
+    sandG.addColorStop(1, '#9E8159');
+    ctx.fillStyle = sandG;
+    ctx.fillRect(-60, curbY, W + 120, H - curbY);
+
+    // Horizontal brown wooden curb beam separating playground & foreground strip
+    toonFill(ctx, (c) => rr(c, -40, curbY - 10, W + 80, 22, 6), '#8D613A', { outlineW: 2.6 });
+
+    // Cute red-and-white playground rubber ball tucked behind curb on left
+    toonFill(ctx, (c) => {
+      c.arc(146, curbY - 8, 30, Math.PI, Math.PI * 2);
+      c.closePath();
+    }, '#D63F34', { outlineW: 2.4 });
+    ctx.strokeStyle = '#FAF5EA';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(136, curbY - 36); ctx.lineTo(156, curbY - 9); ctx.stroke();
+
+    // Blue sand bucket + yellow shovel on right
+    toonFill(ctx, (c) => {
+      c.moveTo(560, curbY + 40); c.lineTo(618, curbY + 40);
+      c.lineTo(610, curbY + 104); c.lineTo(568, curbY + 104);
+      c.closePath();
+    }, '#5A8AC4', { outlineW: 2.3 });
+    // Yellow plastic shovel leaning next to bucket
+    toonFill(ctx, (c) => caps(c, 608, curbY + 52, 646, curbY + 100, 5, 5), '#E8C544', { outlineW: 2.1 });
+    toonFill(ctx, (c) => ell(c, 650, curbY + 106, 16, 12, 0.5), '#E8C544', { outlineW: 2.1 });
+
+    // Scattered oval grey stepping stones
+    const stones = [[78, curbY + 86, 42, 15], [220, curbY + 106, 36, 14], [520, curbY + 96, 40, 15], [680, curbY + 76, 34, 13]];
+    for (const [sx, sy, rx, ry] of stones) {
+      toonFill(ctx, (c) => ell(c, sx, sy, rx, ry), '#928C82', { outlineW: 2.2 });
+    }
+
+    // Scattered colorful chalk sticks (red, blue, green, yellow) in bottom center!
+    const chalks = [
+      [345, curbY + 148, -0.25, '#D94B40'],
+      [388, curbY + 156, 0.18, '#4E8AC6'],
+      [428, curbY + 150, -0.14, '#5FA354'],
+      [464, curbY + 154, 0.36, '#E8C946'],
+    ];
+    for (const [cx, cy, ang, col] of chalks) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      toonFill(ctx, (c) => rr(c, -22, -6, 44, 12, 3), col, { outlineW: 1.9 });
+      ctx.restore();
+    }
+
+    // Scalloped dark-olive foreground hedge along very bottom edge + pastel wildflowers!
+    const rng = mulberry32(551);
+    const flowerCols = ['#E896A6', '#F4DC78', '#B89AD4', '#FAF5E8'];
+    for (let i = -1; i <= 7; i++) {
+      const bx = i * 112 + 24;
+      const bh = 165 + (rng() - 0.5) * 34;
+      toonFill(ctx, (c) => {
+        c.moveTo(bx - 68, H + 20);
+        c.lineTo(bx - 64, hedgeY + (175 - bh));
+        c.quadraticCurveTo(bx, hedgeY - 36 + (175 - bh), bx + 64, hedgeY + (175 - bh));
+        c.lineTo(bx + 68, H + 20);
+        c.closePath();
+      }, i % 2 === 0 ? '#5D7B32' : '#4E6B28', { outlineW: 2.5 });
+      // Tiny cute pastel flowers on top rim of hedge
+      for (let f = 0; f < 3; f++) {
+        const fx = bx - 36 + f * 36 + (rng() - 0.5) * 14;
+        const fy = hedgeY + 10 + (rng() - 0.5) * 20;
+        ctx.fillStyle = flowerCols[(i * 3 + f + 12) % flowerCols.length];
+        for (let p = 0; p < 5; p++) {
+          const a = (p * Math.PI * 2) / 5;
+          ctx.beginPath(); ctx.arc(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 4.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#F2C53A';
+        ctx.beginPath(); ctx.arc(fx, fy, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // Complete 4-Plane Schoolyard / Park Diorama (ref_01_hook.png & ref_08_finale.png!)
+  function schoolyardDiorama(ctx, opts = {}, t = 0) {
+    const pan = opts.pan ?? 0;
+    const mood = opts.mood || 'day';
+    storybookSky(ctx, { mood, sun: opts.sun }, t);
+
+    // Plane 1: Far blurred schoolhouse + orange roof + waving red flag + power wires (blur 5px)
+    drawDOFLayer(ctx, `school_bg_${mood}`, 5.0, (b) => {
+      // Distant orange-roofed kindergarten building
+      b.fillStyle = '#F2EBE0';
+      b.fillRect(110, 470, 500, 260);
+      // Orange pitched roof
+      b.fillStyle = '#E58A4A';
+      b.beginPath();
+      b.moveTo(85, 480); b.lineTo(360, 355); b.lineTo(635, 480); b.closePath();
+      b.fill();
+      // Soft pastel windows
+      b.fillStyle = '#B8D4E6';
+      for (let i = 0; i < 4; i++) b.fillRect(150 + i * 112, 535, 72, 68);
+      // Roof flagpole + red flag
+      b.strokeStyle = '#6E665C'; b.lineWidth = 4;
+      b.beginPath(); b.moveTo(390, 360); b.lineTo(390, 290); b.stroke();
+      b.fillStyle = '#DF443C';
+      b.beginPath(); b.moveTo(390, 292); b.lineTo(438, 304); b.lineTo(390, 320); b.closePath(); b.fill();
+      // Distant power pole + horizontal wires
+      b.strokeStyle = '#685648'; b.lineWidth = 10;
+      b.beginPath(); b.moveTo(610, 370); b.lineTo(610, 720); b.stroke();
+      b.lineWidth = 7;
+      b.beginPath(); b.moveTo(575, 405); b.lineTo(645, 405); b.stroke();
+      b.strokeStyle = 'rgba(72, 62, 54, 0.42)'; b.lineWidth = 2.2;
+      b.beginPath(); b.moveTo(0, 412); b.lineTo(W, 400); b.moveTo(0, 434); b.lineTo(W, 424); b.stroke();
+    }, pan * 0.28, 0);
+
+    // Plane 2: Mid-bg lush watercolor trees + optional playground slide + white picket fence
+    blurTreeCanopy(ctx, { y: 565, seed: opts.seed ?? 21, blur: 2.2, warm: mood === 'golden' || mood === 'sunset', cornerBranch: opts.cornerBranch !== false, ox: pan * 0.55 });
+    picketFence(ctx, { y: 745, h: 102, blur: 1.8, ox: pan * 0.72 });
+
+    // Plane 3: Crisp grass border + warm sandy schoolyard action path
+    ctx.fillStyle = '#739A3D';
+    ctx.fillRect(0, 822, W, 32);
+    ctx.strokeStyle = '#3C5420'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 854); ctx.lineTo(W, 854); ctx.stroke();
+
+    const pathG = ctx.createLinearGradient(0, 854, 0, 960);
+    pathG.addColorStop(0, '#D7BA8B');
+    pathG.addColorStop(1, '#C5A678');
+    ctx.fillStyle = pathG;
+    ctx.fillRect(0, 854, W, 110);
+
+    // Optional caller action callback between action path and foreground curb!
+    if (typeof opts.onAction === 'function') {
+      opts.onAction(ctx);
+    }
+
+    // Plane 4: Signature Foreground Play-Strip & Flowered Hedge
+    if (opts.foreground !== false) {
+      playgroundForeground(ctx, { curbY: opts.curbY ?? 952, hedgeY: opts.hedgeY ?? 1126, ox: pan * 1.18 });
+    }
+  }
+
+  // Complete 4-Plane Japanese Neighborhood Street Diorama (ref_03_street.png & ref_06_center_tear.png!)
+  function japaneseStreetDiorama(ctx, opts = {}, t = 0) {
+    const mood = opts.mood || 'day';
+    const roadY = opts.roadY ?? 762;
+    const pan = opts.pan ?? 0;
+    storybookSky(ctx, { mood, sun: opts.sun }, t);
+
+    // Pastel neighborhood houses with colored triangular roofs + warm windows
+    ctx.save();
+    ctx.translate(pan * 0.5, 0);
+    const houses = [
+      { x: -30, w: 185, h: 255, roof: '#8D5844', wall: '#FAF4E4', winLit: mood !== 'day' },
+      { x: 165, w: 205, h: 270, roof: '#C4683E', wall: '#FBF6E8', winLit: mood !== 'day' },
+      { x: 385, w: 200, h: 260, roof: '#658052', wall: '#F8F2E2', winLit: mood !== 'day' },
+      { x: 595, w: 195, h: 250, roof: '#4D5D80', wall: '#F4EEF2', winLit: mood !== 'day' },
+    ];
+    for (const h of houses) {
+      const topY = roadY - h.h;
+      toonFill(ctx, (c) => c.rect(h.x, topY, h.w, h.h), h.wall, { outlineW: 2.3 });
+      // Triangular roof
+      toonFill(ctx, (c) => {
+        c.moveTo(h.x - 16, topY + 6);
+        c.lineTo(h.x + h.w / 2, topY - 82);
+        c.lineTo(h.x + h.w + 16, topY + 6);
+        c.closePath();
+      }, h.roof, { outlineW: 2.4 });
+      // Windows
+      const winCol = h.winLit ? '#FCE88E' : '#B6D9EE';
+      toonFill(ctx, (c) => rr(c, h.x + 28, topY + 76, 46, 54, 4), winCol, { outlineW: 2.0 });
+      toonFill(ctx, (c) => rr(c, h.x + h.w - 74, topY + 76, 46, 54, 4), winCol, { outlineW: 2.0 });
+    }
+
+    // Japanese colorful vending machine on right sidewalk (ref_06_center_tear.png!)
+    if (opts.vendingMachine !== false) {
+      const vx = 602, vy = roadY - 210;
+      toonFill(ctx, (c) => rr(c, vx, vy, 114, 210, 8), '#FAF7F0', { outlineW: 2.4 });
+      const cols = ['#E54E46', '#4E9AE0', '#F2C944', '#58B064'];
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 4; c++) {
+          ctx.fillStyle = cols[(r * 3 + c) % 4];
+          ctx.fillRect(vx + 16 + c * 22, vy + 24 + r * 42, 14, 28);
+        }
+      }
+      ctx.fillStyle = '#383436';
+      ctx.fillRect(vx + 18, vy + 150, 78, 22);
+    }
+
+    // Wooden utility poles + sagging power lines + cute perched silhouette birds!
+    const poles = [110, 495];
+    for (const px of poles) {
+      toonFill(ctx, (c) => rr(c, px - 9, 285, 18, roadY - 285, 4), '#8B7966', { outlineW: 2.1 });
+      toonFill(ctx, (c) => rr(c, px - 42, 316, 84, 11, 3), '#8B7966', { outlineW: 2.0 });
+    }
+    ctx.strokeStyle = 'rgba(54, 42, 34, 0.72)';
+    ctx.lineWidth = 2.0;
+    for (let i = 0; i < 3; i++) {
+      const ly = 324 + i * 18;
+      ctx.beginPath();
+      ctx.moveTo(-40, ly);
+      ctx.quadraticCurveTo(W * 0.5, ly + 18, W + 40, ly);
+      ctx.stroke();
+    }
+    // Perched little birds on wire
+    const birds = [[218, 333], [312, 338], [392, 336]];
+    ctx.fillStyle = '#2B221D';
+    for (let i = 0; i < birds.length; i++) {
+      const [bx, by] = birds[i];
+      const bob = Math.sin(t * 3 + i * 2) * 1.4;
+      ell(ctx, bx, by - 5 + bob, 11, 8); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + 8, by - 12 + bob, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx - 8, by - 4 + bob); ctx.lineTo(bx - 18, by - 9 + bob); ctx.lineTo(bx - 14, by + 1 + bob); ctx.fill();
+    }
+    ctx.restore();
+
+    // Textured crayon-asphalt road + soft dashed center lane
+    const roadG = ctx.createLinearGradient(0, roadY, 0, H);
+    roadG.addColorStop(0, '#9E9A96');
+    roadG.addColorStop(0.5, '#7C7874');
+    roadG.addColorStop(1, '#585450');
+    ctx.fillStyle = roadG;
+    ctx.fillRect(0, roadY, W, H - roadY);
+    ctx.strokeStyle = 'rgba(46, 38, 32, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, roadY); ctx.lineTo(W, roadY); ctx.stroke();
+
+    // Dashed lane divider
+    ctx.fillStyle = 'rgba(225, 220, 210, 0.45)';
+    for (let dx = ((pan * 1.2) % 140) - 140; dx < W + 140; dx += 140) {
+      rr(ctx, dx, roadY + 286, 86, 14, 5);
+      ctx.fill();
+    }
+  }
+
+  // Hand-drawn Cream & Tangerine Storybook School Bus (exterior OR cutaway interior!)
+  // Exact match to ref_04_bus.png & ref_05_bus_inside.png!
+  function storyBus(ctx, opts = {}, t = 0) {
+    const cx = opts.x ?? W * 0.5;
+    const cy = opts.y ?? 780;
+    const sc = opts.scale ?? 1.0;
+    const cutaway = !!opts.cutaway;
+    const moving = opts.moving !== false;
+    const bounce = moving ? Math.sin(t * 14) * 2.4 : 0;
+    const wheelRot = moving ? t * 7.5 : 0;
+    const label = opts.label || 'FUTABA';
+    const signText = opts.signText || 'ふたば';
+
+    ctx.save();
+    ctx.translate(cx, cy + bounce);
+    ctx.scale(sc, sc);
+
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(32, 22, 14, 0.25)';
+    ell(ctx, 0, 12, 310, 18);
+    ctx.fill();
+
+    // Roof vent bump
+    toonFill(ctx, (c) => rr(c, -155, -242, 108, 24, 10), '#F5EBD6', { outlineW: 2.3 });
+
+    // Main cream bus body
+    const bodyPath = (c) => {
+      c.moveTo(-300, -206);
+      c.quadraticCurveTo(-300, -224, -278, -224);
+      c.lineTo(258, -224);
+      c.quadraticCurveTo(286, -224, 294, -192);
+      c.lineTo(312, -52);
+      c.quadraticCurveTo(314, -18, 294, -14);
+      c.lineTo(-288, -14);
+      c.quadraticCurveTo(-306, -16, -304, -42);
+      c.closePath();
+    };
+    toonFill(ctx, bodyPath, '#FBF3DE', { outlineW: 2.8 });
+
+    // Tangerine lower stripe + crimson trim line
+    ctx.save();
+    ctx.beginPath(); bodyPath(ctx); ctx.clip();
+    ctx.fillStyle = '#F29F3D';
+    ctx.fillRect(-320, -96, 650, 86);
+    ctx.fillStyle = '#DE5238';
+    ctx.fillRect(-320, -104, 650, 7);
+    ctx.fillStyle = '#B8B0A4';
+    ctx.fillRect(-320, -26, 650, 16);
+    ctx.restore();
+    // Re-stroke outer contour cleanly
+    ctx.beginPath(); bodyPath(ctx);
+    ctx.strokeStyle = '#2C211B'; ctx.lineWidth = 2.8; ctx.stroke();
+
+    // Front windshield + Japanese destination sign
+    toonFill(ctx, (c) => rr(c, 224, -196, 62, 84, 7), '#CBE7F6', { outlineW: 2.3 });
+    toonFill(ctx, (c) => rr(c, 214, -222, 72, 22, 5), '#4A433E', { outlineW: 2.0 });
+    ctx.fillStyle = '#FAF5EA';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(signText, 250, -206);
+
+    // Headlight + front grill lines
+    toonFill(ctx, (c) => ell(c, 286, -66, 12, 13), '#FFF6D4', { outlineW: 2.2 });
+
+    if (cutaway) {
+      // OPEN CUTAWAY INTERIOR (ref_05_bus_inside.png!)
+      toonFill(ctx, (c) => rr(c, -280, -194, 488, 166, 8), '#E5D8B8', { outlineW: 2.3, hatch: false });
+      // Three plush blue passenger seats
+      const seatXs = [-232, -124, -16];
+      for (const sx of seatXs) {
+        toonFill(ctx, (c) => rr(c, sx, -138, 86, 102, 14), '#549AE0', { outlineW: 2.3 });
+        toonFill(ctx, (c) => rr(c, sx + 4, -56, 78, 22, 7), '#4284C8', { outlineW: 2.1 });
+      }
+      // Driver seat + steering column + steering wheel!
+      toonFill(ctx, (c) => rr(c, 108, -76, 84, 46, 10), '#6C645E', { outlineW: 2.2 });
+      // Optional seated passengers & driver callback!
+      if (typeof opts.onInterior === 'function') {
+        opts.onInterior(ctx);
+      }
+      // Steering wheel in front of driver
+      ctx.strokeStyle = '#3A322C';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(196, -54); ctx.lineTo(182, -104);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(180, -106, 14, 34, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      // EXTERIOR BUS: 5 cute windows with pink curtains + folding door + decals!
+      for (let i = 0; i < 5; i++) {
+        const wx = -238 + i * 78;
+        toonFill(ctx, (c) => rr(c, wx, -196, 62, 68, 6), '#CBE7F6', { outlineW: 2.2 });
+        // Cute soft pink curtains on window edges
+        toonFill(ctx, (c) => {
+          c.moveTo(wx, -196); c.lineTo(wx + 18, -196);
+          c.quadraticCurveTo(wx + 12, -158, wx, -132); c.closePath();
+        }, '#F6C6CA', { outlineW: 1.5, hatch: false });
+        toonFill(ctx, (c) => {
+          c.moveTo(wx + 62, -196); c.lineTo(wx + 44, -196);
+          c.quadraticCurveTo(wx + 50, -158, wx + 62, -132); c.closePath();
+        }, '#F6C6CA', { outlineW: 1.5, hatch: false });
+      }
+      // Folding glass passenger door
+      toonFill(ctx, (c) => rr(c, 162, -196, 48, 168, 5), '#CBE7F6', { outlineW: 2.2 });
+      ctx.strokeStyle = '#2C211B'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(186, -196); ctx.lineTo(186, -28); ctx.stroke();
+
+      // Cute kindergarten decals (sunflower, bunny, bear) + brand label
+      // Sunflower
+      ctx.save();
+      ctx.translate(-180, -76);
+      ctx.fillStyle = '#F7DA42';
+      for (let p = 0; p < 10; p++) {
+        const a = (p * Math.PI * 2) / 10;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * 18, Math.sin(a) * 18, 7, 0, Math.PI * 2); ctx.fill();
+      }
+      toonFill(ctx, (c) => ell(c, 0, 0, 12, 12), '#9C6234', { outlineW: 1.6 });
+      ctx.restore();
+      // Bunny face
+      toonFill(ctx, (c) => ell(c, -48, -94, 5, 13), '#FAF8F4', { outlineW: 1.6 });
+      toonFill(ctx, (c) => ell(c, -36, -94, 5, 13), '#FAF8F4', { outlineW: 1.6 });
+      toonFill(ctx, (c) => ell(c, -42, -74, 15, 14), '#FAF8F4', { outlineW: 1.8 });
+      // Bear face
+      toonFill(ctx, (c) => ell(c, 16, -86, 6, 6), '#DFAA6E', { outlineW: 1.6 });
+      toonFill(ctx, (c) => ell(c, 36, -86, 6, 6), '#DFAA6E', { outlineW: 1.6 });
+      toonFill(ctx, (c) => ell(c, 26, -74, 15, 14), '#DFAA6E', { outlineW: 1.8 });
+
+      ctx.fillStyle = '#FAF6EE';
+      ctx.font = 'bold 24px "Anton", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, 66, -64);
+    }
+
+    // Two chunky spinning crayon wheels!
+    for (const wx of [-174, 186]) {
+      ctx.save();
+      ctx.translate(wx, -12);
+      ctx.rotate(wheelRot);
+      toonFill(ctx, (c) => ell(c, 0, 0, 44, 44), '#4E443E', { outlineW: 2.8 });
+      toonFill(ctx, (c) => ell(c, 0, 0, 19, 19), '#DAD4C8', { outlineW: 2.2 });
+      ctx.fillStyle = '#5E564E';
+      for (let b = 0; b < 4; b++) {
+        const a = (b * Math.PI) / 2;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Warm Dark-Walnut Wood-Paneled Interior + Pinned Torn-Paper Posters (ref_07_posters.png!)
+  function drawPinnedPoster(ctx, opts = {}) {
+    const cx = opts.x ?? 200;
+    const cy = opts.y ?? 340;
+    const w = opts.w ?? 220;
+    const h = opts.h ?? 310;
+    const accent = opts.accent || '#D84B32';
+    const seed = opts.seed ?? 303;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rad(opts.tilt ?? -2.4));
+
+    // Torn-edge cream poster paper + shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(12, 8, 4, 0.45)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 6;
+    traceTornPaperRect(ctx, w / 2, h / 2, seed, { stepX: 14, stepY: 14, ampX: 3.0, ampY: 3.0 });
+    ctx.fillStyle = '#F3EAD8';
+    ctx.fill();
+    ctx.restore();
+
+    // Inner colored art panel
+    const pad = 16;
+    const panelH = h * 0.64;
+    ctx.fillStyle = accent;
+    ctx.fillRect(-w / 2 + pad, -h / 2 + pad, w - pad * 2, panelH);
+
+    // Radiant spotlight circle + heroic dark silhouette inside poster!
+    const symY = -h / 2 + pad + panelH * 0.56;
+    ctx.fillStyle = opts.haloColor || 'rgba(248, 214, 160, 0.65)';
+    ctx.beginPath(); ctx.arc(0, symY - 12, w * 0.24, 0, Math.PI * 2); ctx.fill();
+
+    // Classic film hero silhouette (head + coat shoulders)
+    ctx.fillStyle = '#241B16';
+    ctx.beginPath();
+    ctx.arc(0, symY - 56, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-22, symY - 34);
+    ctx.quadraticCurveTo(0, symY - 40, 22, symY - 34);
+    ctx.lineTo(36, symY + 72);
+    ctx.quadraticCurveTo(0, symY + 86, -36, symY + 72);
+    ctx.closePath();
+    ctx.fill();
+
+    // Poster title lines at bottom
+    ctx.strokeStyle = '#362A22';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    const ly = -h / 2 + pad + panelH + 26;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.34, ly); ctx.lineTo(w * 0.34, ly);
+    ctx.moveTo(-w * 0.24, ly + 18); ctx.lineTo(w * 0.24, ly + 18);
+    ctx.stroke();
+
+    // Little brass thumbtack pin at top center
+    toonFill(ctx, (c) => ell(c, 0, -h / 2 + 10, 5.5, 5.5), '#D8AE52', { outlineW: 1.6 });
+    ctx.restore();
+  }
+
+  function walnutPosterRoom(ctx, opts = {}, t = 0) {
+    const floorY = opts.floorY ?? 760;
+    // Vertical walnut wood-planked wall
+    const wallG = ctx.createLinearGradient(0, 0, 0, floorY);
+    wallG.addColorStop(0, '#5D3C1E');
+    wallG.addColorStop(0.55, '#6C4724');
+    wallG.addColorStop(1, '#4C3016');
+    ctx.fillStyle = wallG;
+    ctx.fillRect(0, 0, W, floorY);
+
+    ctx.strokeStyle = 'rgba(32, 18, 8, 0.26)';
+    ctx.lineWidth = 2;
+    for (let x = 24; x < W; x += 62) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, floorY); ctx.stroke();
+    }
+
+    // Dark timber baseboard trim
+    ctx.fillStyle = '#2B1A0D';
+    ctx.fillRect(0, floorY - 12, W, 16);
+
+    // Warm wooden floor fading darker toward bottom foreground
+    const flG = ctx.createLinearGradient(0, floorY, 0, H);
+    flG.addColorStop(0, '#8A5E2C');
+    flG.addColorStop(0.45, '#68441E');
+    flG.addColorStop(1, '#3B230E');
+    ctx.fillStyle = flG;
+    ctx.fillRect(0, floorY, W, H - floorY);
+
+    // Warm overhead gallery spotlight pool
+    const spot = ctx.createRadialGradient(W * 0.5, 420, 40, W * 0.5, 480, 460);
+    spot.addColorStop(0, 'rgba(255, 224, 158, 0.22)');
+    spot.addColorStop(0.6, 'rgba(255, 200, 120, 0.06)');
+    spot.addColorStop(1, 'rgba(20, 10, 4, 0.36)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, W, H);
+
+    // Default twin gangster-film posters unless customized
+    const posters = opts.posters || [
+      { x: 204, y: 342, w: 224, h: 312, accent: '#D94B2E', tilt: -3.2, seed: 301 },
+      { x: 520, y: 342, w: 224, h: 312, accent: '#3E5E9C', haloColor: 'rgba(218, 226, 236, 0.72)', tilt: 2.8, seed: 302 },
+    ];
+    for (const p of posters) drawPinnedPoster(ctx, p);
+  }
+
   window.CrayonEngine = {
     W, H,
     mulberry32, adjustHex, easeInOutCubic,
@@ -2587,5 +4383,11 @@
     setPaperEdge, paperJitter, spotlightBeam, transitionHardCut,
     ukStreet, bazaarRow, globeMinis, thoughtCloud, pigeons, toyCar,
     bedSide, parkBench, shatterShards, jailBars, jointScrew, patternCheck,
+    // V9 Watercolor Storybook Engine exports
+    watercolorPaperCanvas, drawDOFLayer, patternPlaid, traceTornPaperRect,
+    drawStoryChar, drawHookStack, drawCalloutTag, getWatermark,
+    transitionTornWipe, transitionTornSplit, transitionZoomCut,
+    storybookSky, blurTreeCanopy, picketFence, playgroundForeground,
+    schoolyardDiorama, japaneseStreetDiorama, storyBus, drawPinnedPoster, walnutPosterRoom,
   };
 })();

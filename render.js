@@ -1,12 +1,21 @@
-// Local Chromium Canvas -> FFmpeg Video Renderer (Preview & Full 1,500-Frame MP4)
+// Local Chromium Canvas -> FFmpeg Video Renderer (V9 — Preview, Chars, Showcase & Full MP4)
+// Supports user-configurable watermark:
+//   node render.js --watermark="@YourHandle"
+//   WATERMARK="@YourHandle" node render.js
+//   Default watermark: @Sinket-X   (pass --watermark=none to hide)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 const showcaseArg = process.argv.find((a) => a.startsWith('--showcase'));
-const showcaseName = showcaseArg ? showcaseArg.split('=')[1] || 'accordion' : null;
+const showcaseName = showcaseArg ? showcaseArg.split('=')[1] || 'tornSplit' : null;
+const wmArg = process.argv.find((a) => a.startsWith('--watermark=') || a.startsWith('--wm='));
+const watermark = wmArg
+  ? wmArg.slice(wmArg.indexOf('=') + 1)
+  : (process.env.WATERMARK !== undefined ? process.env.WATERMARK : '@Sinket-X');
+
 const mode = process.argv.includes('--preview')
   ? 'preview'
   : process.argv.includes('--chars')
@@ -14,14 +23,36 @@ const mode = process.argv.includes('--preview')
   : showcaseName
   ? 'showcase'
   : 'full';
+
 const ROOT = __dirname;
-const PREVIEW_DIR = process.env.PREVIEW_DIR || path.join(os.homedir(), '.cache', 'elon_preview');
+const PREVIEW_DIR = process.env.PREVIEW_DIR || path.join(os.homedir(), '.cache', 'reel_preview');
 const OUT_MP4 =
   process.env.OUT_MP4 ||
-  path.join(os.homedir(), showcaseName ? `trans_${showcaseName}.mp4` : 'elon_musk_story.mp4');
+  path.join(os.homedir(), showcaseName ? `trans_${showcaseName}.mp4` : 'paper_story.mp4');
 
-if (mode === 'preview') {
+if (mode === 'preview' || mode === 'chars') {
   fs.mkdirSync(PREVIEW_DIR, { recursive: true });
+}
+
+function resolveChromeBin() {
+  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
+  const candidates = [
+    '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  for (const bin of ['chromium', 'chromium-browser', 'google-chrome']) {
+    try {
+      const found = execFileSync('which', [bin], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+      if (found) return found;
+    } catch (_) {}
+  }
+  return 'chromium';
 }
 
 const MIME = {
@@ -44,7 +75,7 @@ if (mode === 'full' || mode === 'showcase') {
       '-vcodec', 'mjpeg',
       '-framerate', '30',
       '-i', '-',
-      '-an', // Strictly video-only (no vocal / no voice as requested!)
+      '-an', // Strictly video-only (0 audio streams)
       '-c:v', 'libx264',
       '-preset', 'medium',
       '-crf', '18',
@@ -57,7 +88,6 @@ if (mode === 'full' || mode === 'showcase') {
     { stdio: ['pipe', 'ignore', 'pipe'] }
   );
   ffmpegProc.stderr.on('data', (d) => {
-    // Keep last errors visible if any
     if (String(d).toLowerCase().includes('error')) {
       process.stderr.write(d);
     }
@@ -65,7 +95,6 @@ if (mode === 'full' || mode === 'showcase') {
 }
 
 let chromeProc = null;
-
 function shutdown(code = 0) {
   if (chromeProc) {
     try { chromeProc.kill('SIGKILL'); } catch (_) {}
@@ -145,9 +174,14 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Serve static files from ROOT
-  let filePath = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname);
+  // Serve static files from ROOT (and allow ../fonts or ../crayon/crayon-engine.js cleanly)
+  const reqPath = u.pathname === '/' ? '/index.html' : u.pathname;
+  let filePath = path.resolve(ROOT, '.' + reqPath);
   if (!fs.existsSync(filePath)) {
+    const altPath = path.resolve(ROOT, '.', '.' + reqPath);
+    if (fs.existsSync(altPath)) filePath = altPath;
+  }
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     res.writeHead(404);
     res.end('Not found');
     return;
@@ -160,11 +194,12 @@ const server = http.createServer((req, res) => {
 server.listen(0, '127.0.0.1', () => {
   const port = server.address().port;
   const trParam = showcaseName ? `&tr=${encodeURIComponent(showcaseName)}` : '';
-  const targetUrl = `http://127.0.0.1:${port}/index.html?mode=${mode}${trParam}`;
-  console.log(`Render server listening on port ${port} (${mode} mode${showcaseName ? ' ' + showcaseName : ''})`);
-
+  const wmParam = `&wm=${encodeURIComponent(watermark)}`;
+  const targetUrl = `http://127.0.0.1:${port}/index.html?mode=${mode}${trParam}${wmParam}`;
+  const chromeBin = resolveChromeBin();
+  console.log(`Render server listening on port ${port} (${mode} mode, watermark="${watermark || '(hidden)'}")`);
   chromeProc = spawn(
-    process.env.CHROME_BIN || 'chromium',
+    chromeBin,
     [
       '--headless',
       '--no-sandbox',
@@ -175,11 +210,4 @@ server.listen(0, '127.0.0.1', () => {
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] }
   );
-
-  chromeProc.stderr.on('data', (d) => {
-    const msg = String(d);
-    if (msg.includes('ERROR:') && !msg.includes('dbus') && !msg.includes('vulkan')) {
-      // ignore benign headless warnings unless fatal
-    }
-  });
 });

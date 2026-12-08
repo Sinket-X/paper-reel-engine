@@ -1,122 +1,82 @@
-# 📄 Paper-Reel Engine — Code-Generated Paper-Cutout Story Reels
+# 📄 Paper-Reel Engine (V9 Watercolor Storybook + Paper-Cutout Engines)
 
-Turn **any topic** into a ~50s vertical (9:16) storytelling video in the signature
-**handmade paper-cutout marionette diorama** style — built 100% by code, **video-only**
-(no voiceover, no audio track).
+Turn **any topic** into a ~45–52s vertical (9:16) animated storytelling reel — built **100% by code** with zero npm dependencies (HTML5 Canvas + headless Chromium + FFmpeg, **video-only / zero audio**).
 
 This repo is both:
-- 🧠 **An AI agent skill** → read [`SKILL.md`](SKILL.md) for the full step-by-step playbook
-- 🔧 **A working pipeline** → zero npm dependencies, HTML5 Canvas + headless Chromium + FFmpeg
+- 🧠 **An AI Agent Skill** → read [`SKILL.md`](SKILL.md) for the complete V9 Watercolor Storybook Constitution & step-by-step playbook
+- 🔧 **A Production Rendering Pipeline** → V9 Cold-Press Watercolor Storybook Engine (`crayon/crayon-engine.js`) + Marionette Cutout Engine (`paper-engine.js`)
 
-## Sample output
+---
 
-> **The Elon Musk Story** — rendered with this exact repo:
-> [`assets/elon_musk_story.mp4`](assets/elon_musk_story.mp4) *(720×1280, 50s, H.264, no audio)*
+## ✨ What's New in V9 (Watercolor Storybook Foundation)
 
-| Character design sheet (`node render.js --chars`) |
-|---|
-| ![character sheet](assets/character-sheet.jpg) |
+- **300gsm Cold-Press Watercolor Paper Shader**: Directional normal-lit bumpy cold-press watercolor paper tooth (`watercolorPaperCanvas`) + 4-sided storybook page frame border + clean luminous daylight / golden-hour / sunset / warm walnut interior / cool night lighting moods.
+- **4-Plane Cinema Depth-of-Field (DOF)**: Cached Gaussian-blurred far & mid background planes (`drawDOFLayer`) paired with razor-sharp action puppets and crisp foreground play-strip/flowered-hedge framing.
+- **Expressive V9 Storybook Puppets (`drawStoryChar`)**: Clean charcoal-ink outlines (no clunky white limb sticker halos), tall adult & chibi kid proportions, coiled perm / swoop / buzz / pigtail hair, coral-tinted glasses, anime/dot/squint/laugh expressions, comic FX (`sweat`, `anger`), and full choreography poses (`walk`, `run`, `fall`, `sit`, `drive`, `carryChild`, `cheer`, `wave`).
+- **Modular 4-Plane Diorama Kits**: `schoolyardDiorama`, `japaneseStreetDiorama`, `storyBus` (both exterior & cutaway interior!), and `walnutPosterRoom`.
+- **Reference-Exact Typography & Transitions**:
+  - 3-piece Opening Hook Stack (`drawHookStack`): dark charcoal torn eyebrow + canary-yellow torn hook banner + 12-point serrated crimson `PART` seal badge
+  - Mid-scene floating ripped-paper callout tags (`drawCalloutTag`)
+  - Snug 4-edge jagged torn-white subtitle strip with scarlet `*keyword*` highlighting (`drawTornCaption`)
+  - **Torn-Paper Transitions**: vertical jagged deckle wipes (`tornWipeL` / `tornWipeR`), **dramatic center paper rip-open (`tornSplit`)**, and smooth cutaway `zoomCut`
+- **User-Configurable Watermark (Default: `@Sinket-X`)**: Centered cleanly above the subtitle strip; override from CLI, env var, URL, or JS API.
 
-## Quickstart
+---
 
-```bash
-# 1) install (Debian/Ubuntu) — no npm packages needed
-sudo apt-get install -y node ffmpeg chromium
-
-# 2) preview 16 keyframes of the included Elon Musk story
-node render.js --preview          # → ~/.cache/elon_preview/frame_XX.jpg
-
-# 3) look at the cast (faces, outfits, moods)
-node render.js --chars            # → ~/.cache/elon_preview/frame_chars.jpg
-
-# 4) full render — ~50s reel, video only
-node render.js                    # → ~/elon_musk_story.mp4
-```
-
-## Make YOUR story (the 60-second version)
-
-1. Copy the repo. You only touch **two files**:
-   - `timeline.js` → `SHOTS` (14 shots, timings, transitions) + `SUBTITLES` (Hinglish cards)
-   - `scenes.js` → one painter function per scene, built from engine primitives
-2. Follow [`SKILL.md`](SKILL.md) step-by-step — topic arc → script → characters → scenes →
-   preview loop → final render → verify.
-3. Templates with heavy comments live in [`templates/`](templates/).
-
-## Style DNA
-
-- Handmade-cardstock embossing on every frame (normal-lit fBm bump, vignette, dust motes)
-- Scissor-cut bevels + drop shadows on every shape (`drawCutout`)
-- **Marionette puppets**: strings, brad-rivet joints, blinking eyes, colored irises,
-  12+ mood-driven brows/mouths, mitten hands, stubble/beards, glasses, freckles, band-aids
-- Child & adult body proportions (`child: true`, `shoulderW`, `headScale`)
-- Torn-white-paper subtitles with crimson active-word highlighting
-- Tilted spring pop-in paper tags (yellow/cream)
-- **8 transitions, all reverse-engineered frame-by-frame from the reference reels:**
-  - `portal` — 3-phase zoom-through (window *previews* the next scene first!)
-  - `wall3d` — double-door + cream year-wall with **odometer-rolling digits** (2026 → 1983)
-  - `whip` — heavy motion-blur frame slide with speed lines + settle bounce
-  - `vehicle` — blurred paper bus/car squeegee-wipe revealing the next scene behind it
-  - `split` doors · `torn` wipes · `smoke` burst in the next scene's palette
-- 14 ready pose presets (`PaperEngine.PUPPET_POSES`)
-
-## Transition showcase
-
-Preview any transition in a 9.6s demo reel (3 scenes, transition plays twice):
+## 🚀 Quickstart
 
 ```bash
-node render.js --showcase=portal     # 3-phase window zoom-through
-node render.js --showcase=wall3d     # double doors + odometer year-wall 2026→1983
-node render.js --showcase=whip       # motion-blur whip pan
-node render.js --showcase=vehicle    # blurred bus squeegee wipe
-node render.js --showcase=smoke      # palette-matched paper smoke blast
+# 1) System requirements (no npm install needed)
+sudo apt-get install -y nodejs ffmpeg chromium
+
+# 2) Run the V9 Watercolor Storybook Style Calibration Demo (16 preview frames)
+cd storybook-demo
+node render.js --preview
+
+# 3) Render with your own custom watermark (default is @Sinket-X)
+node render.js --preview --watermark="@YourHandle"
+node render.js --watermark="@YourHandle"           # full 30fps H.264 MP4
+
+# 4) Hide watermark if needed
+node render.js --watermark=none
 ```
 
-Rendered demos live in [`assets/transitions/`](assets/transitions/) — plus the combined
-48s showreel `all_5_masterclass_transitions.mp4`.
+---
 
-In your story's `timeline.js`: `trans: { type: 'wall3d', dur: 1.15, years: ['2026','1983'] }`,
-`trans: { type: 'vehicle', dur: 0.9, variant: 'bus' }`,
-`trans: { type: 'smoke', dur: 1.0, tint: ['#F4EFE4', '#D94A3A', '#E8842C'] }` —
-match the transition to the story beat (see SKILL.md cheat sheet).
+## 🏷️ Watermark Configuration (All Engines)
 
-## Files
+Default watermark across every engine is **`@Sinket-X`**. Users can override it in 4 ways:
+
+| Method | Example |
+|---|---|
+| **CLI flag** | `node render.js --watermark="@YourBrand"` (or `--wm="@YourBrand"`) |
+| **Env var** | `WATERMARK="@YourBrand" node render.js` |
+| **URL query** | `index.html?mode=preview&wm=@YourBrand` |
+| **Engine API** | `CrayonEngine.setWatermark('@YourBrand')` / `PaperEngine.setWatermark('@YourBrand')` |
+| **Disable** | `--watermark=none` or `--watermark=""` |
+
+---
+
+## 📁 Repository Structure
 
 ```
-paper-engine.js    ← engine: paper shader, puppets, subtitles, tags, transitions (don't touch)
-index.html         ← render stage + character-sheet mode
-render.js          ← node → chromium → canvas frames → ffmpeg (portable, env-overridable)
-timeline.js        ← shots + subtitles for the included sample story
-scenes.js          ← 14 fully-worked sample scenes (Elon Musk story)
-templates/         ← commented starter templates for a new story
-fonts/             ← Anton, Patrick Hand, Courier Prime (local, no CDN)
-assets/            ← sample MP4 + character sheet
+SKILL.md                     ← Master AI agent skill & V9 Watercolor Storybook Constitution
+crayon/crayon-engine.js      ← V9 Watercolor Storybook Engine (4-plane DOF, drawStoryChar, torn transitions, watermark)
+storybook-demo/              ← V9 Style Calibration Suite (schoolyard, street, cutaway bus, poster room, sunset finale)
+templates/
+  crayon-index.html          ← V9 HTML stage with explicit font preloading
+  crayon-scenes-template.js  ← Commented V9 4-plane diorama starter scenes
+  crayon-timeline-template.js← Commented V9 timeline with hook stack, tornSplit & watermark
+  scenes-template.js         ← Engine 1 (Marionette Cutout) starter scenes
+  timeline-template.js       ← Engine 1 starter timeline
+paper-engine.js              ← Engine 1: Paper-cutout marionette diorama engine (with V9 watermark & tornSplit)
+crayon/                      ← Sample reel: Elon Musk crayon story (upgraded to V9 shader)
+buffett/                     ← Sample reel: Warren Buffett story (synced V9 engine)
+fonts/                       ← Local Anton, Patrick Hand, Courier Prime TTF fonts (zero CDN dependency)
+render.js                    ← Portable Chromium -> FFmpeg renderer (auto-detects Chromium + --watermark)
 ```
+
+---
 
 ## License
-
 MIT — use it, remix it, tell better stories with it.
-
-
-## Engine 2 — Crayon Storybook (`crayon/`)
-
-Bold-outline crayon storybook reels with **real-human jointed characters** (huge
-expressive eyes, colored iris, brows/lips/ears/stubble, side-part hair), painterly
-crayon scenes, torn-line / blur / whip / push transitions, hook tag + PART badge,
-torn-white captions with crimson keywords, and a configurable watermark.
-
-```bash
-cd crayon
-node render.js --preview   # 16 preview frames
-node render.js --chars     # character design sheet
-node render.js             # full story MP4 (sample: crayon/elon_crayon_story.mp4)
-```
-
-
-## Engine 3 — Buffett Reel (`buffett/`)
-
-Warren Buffett "COLA KA BADSHAH?" — same crayon storybook engine with aged
-characters (`hairstyle: 'elder'`), cola crates/bottles, stock ticker boards,
-year calendars, coin piles, gift-giving finale. 15 scenes, 44.9s, no audio.
-```bash
-cd buffett && node render.js          # full render (93s on 4-core)
-```

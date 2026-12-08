@@ -1,3 +1,117 @@
+# 📄 Paper-Reel Engine — V9 Watercolor Storybook Skill (Primary Foundation)
+
+> **USE THIS V9 ENGINE FIRST** for vibrant, hand-painted **cold-press watercolor storybook reels**
+> (4-plane Depth-of-Field dioramas, clean charcoal-ink storybook puppets, torn-paper wipes &
+> center rip-open transitions, 3-piece hook stack + red scalloped PART seal, snug jagged white
+> subtitles with crimson keywords, and a user-configurable watermark defaulting to `@Sinket-X`).
+
+---
+
+## 1. Quickstart (New Story in 2 Files)
+
+Copy `templates/crayon-index.html`, `templates/crayon-scenes-template.js` → `scenes.js`,
+`templates/crayon-timeline-template.js` → `timeline.js`, and `crayon/render.js` → `render.js`
+into your story folder, then run:
+
+```bash
+# Preview 16 keyframes (default watermark: @Sinket-X)
+node render.js --preview
+
+# Preview or render with a custom user watermark
+node render.js --preview --watermark="@YourHandle"
+node render.js --watermark="@YourHandle"
+
+# Hide watermark explicitly (if requested)
+node render.js --watermark=none
+
+# Environment variable override also supported
+WATERMARK="@YourHandle" OUT_MP4=./my_story.mp4 node render.js
+```
+
+Working reference calibration suite: `storybook-demo/` (`cd storybook-demo && node render.js --preview`).
+
+---
+
+## 2. V9 Visual DNA Constitution (NON-NEGOTIABLE QUALITY BAR)
+
+Every single frame of a V9 Watercolor Storybook reel MUST obey these 8 rules:
+
+### Rule 1 — 300gsm Cold-Press Watercolor Paper Emboss (NEVER flat digital, NEVER muddy brown!)
+- Always call `CE.applyStorybookFinish(ctx, tGlobal, { mood, sunGlow })` ONCE at the timeline level.
+- Built-in moods:
+  - `'day'` — bright, luminous, clean storybook daylight (ZERO muddy purple-grey wash!).
+  - `'golden'` — warm backlit afternoon glow; pair with `sunGlow: { x, y, r: 440, alpha: 0.36 }`.
+  - `'sunset'` — soft peach/coral morning or evening warmth.
+  - `'warmInterior'` — cozy walnut spotlight room with deeper edge vignette.
+  - `'night'` — cool slate-navy grade with warm lit windows.
+- The engine automatically composites a directional normal-lit **300gsm cold-press watercolor paper tooth** (`watercolorPaperCanvas()`) + subtle 10fps grain + **4-sided storybook page frame border vignette**.
+
+### Rule 2 — 4-Plane Cinema Depth-of-Field (DOF) Architecture
+Never draw flat 1-plane scenes. Every exterior scene MUST compose 4 distinct depth planes using `CE.drawDOFLayer(ctx, cacheKey, blurPx, drawFn, ox, oy)`:
+1. **Plane 1 — Far Background (`blur: 5.0px`)**: Watercolor sky (`storybookSky`), soft blurred clouds, distant buildings/roofs, roof flags, distant utility wires. Moves at `0.28×` camera pan.
+2. **Plane 2 — Mid-Background (`blur: 1.8–2.4px`)**: Layered watercolor tree canopies (`blurTreeCanopy`, with optional `cornerBranch: true` blurred overhanging foreground branch) + `picketFence` or pastel neighborhood houses. Moves at `0.55–0.72×` pan.
+3. **Plane 3 — Action Midground (RAZOR SHARP)**: `drawStoryChar` puppets, `storyBus` (exterior or cutaway), grass edge, ground path, grounded contact shadows. Moves at `1.0×`.
+4. **Plane 4 — Foreground Framing Cradle (CRISP)**: `playgroundForeground` (horizontal brown wooden curb, red rubber ball, blue bucket + yellow shovel, oval stepping stones, colorful chalk sticks, scalloped olive-green bottom hedge dotted with pastel flowers) OR crayon-asphalt road with soft dashed center lane. Moves at `1.18×` pan.
+
+Ready-made 4-plane diorama kits exported by `window.CrayonEngine`:
+- `schoolyardDiorama(ctx, { mood, sun, pan, cornerBranch, onAction }, t)`
+- `japaneseStreetDiorama(ctx, { mood, sun, roadY, pan, vendingMachine }, t)`
+- `storyBus(ctx, { x, y, scale, cutaway, label, signText, moving, onInterior }, t)`
+- `walnutPosterRoom(ctx, { floorY, posters }, t)` + `drawPinnedPoster(ctx, opts)`
+
+### Rule 3 — Clean Hand-Inked Storybook Outlines (NO clunky white sticker halos!)
+- `PAPER_EDGE` defaults to `false` in V9. Every character & prop uses crisp, warm charcoal-brown hand-inked contours (`#2C211B`, `2.2–2.7px`), subtle directional watercolor shading, vertical colored-pencil grain (`verticalGrain: true`), and orthogonal fabric plaid grids (`patternPlaid`).
+- Brass joint screws are opt-in only (`cfg.joints: true`). Default limbs use clean curved elbow seams.
+
+### Rule 4 — Expressive Storybook Puppets (`drawStoryChar`)
+Use `CE.drawStoryChar(ctx, cfg, pose, t)` for both adults and chibi kids:
+- **Body types**: `bodyType: 'adult'` (tall storybook proportions, boxy blazer/vest/apron/shirt) or `bodyType: 'kid'` (big expressive head ~44% height, short cute torso, t-shirt + collar + shorts + sneakers).
+- **Head shapes**: `headShape: 'rect' | 'round' | 'oval' | 'square' | 'bean'`.
+- **Textured hairstyles**: `'perm'` (coiled perm curls w/ highlight rims), `'crop'`, `'swoop'`, `'buzz'`, `'pigtails'`, `'baldElder'`, `'housewifeBun'`, `'short'`.
+- **Eyes & Faces**: `eyeStyle: 'squint' | 'anime' | 'dot' | 'happy' | 'wide' | 'closed'`, `thickBrows: true`, `glasses: 'tintedRect' | 'rect' | 'round'`, `stubble: true`, `cheekLines: true`, `blush: true`, `mustache: true`, `hat: 'driverCap'`, `pocketTag: true`, `plaid: true`, comic `fx: 'sweat' | 'anger'`, PLUS full `likeness: 'custom', customFace: fn` hook!
+- **Acting & Choreography Poses**: `mood: 'frown' | 'neutral' | 'smile' | 'warmSmile' | 'laugh' | 'worried' | 'shock'`, `walk`, `run`, `sit`, `drive`, `fall`, `wave`, `cheer`, `carryChild`, `handOnHip`, `reachOut`, `flipX`, `armL/armR/elbowL/elbowR`.
+- Automatic subtle 10fps stop-motion paper boil (`paperJitter`) keeps every puppet alive.
+
+### Rule 5 — 3-Piece Opening Hook Stack & Mid-Scene Floating Callouts
+- **Opening Hook (`t < 2.8–3.2s`)**: Call `CE.drawHookStack(ctx, { eyebrow, title, part }, t / dur)`:
+  1. Dark charcoal ripped-paper eyebrow strip (`"KASUKABE KA SACH"`, bold white Anton).
+  2. Wide bright canary-yellow ripped-paper main hook banner (`"PRINCIPAL YA GANGSTER?"`, bold black Anton, `-1.6°` tilt).
+  3. 12-point serrated crimson `PART` seal badge overlapping top-right (`drawPartBadge`).
+- **Mid-Scene Callouts**: Call `CE.drawCalloutTag(ctx, text, prog, { style: 'cream' | 'yellow' | 'dark', x, y, tilt })` for character names (`"PRINCIPAL TAKAKURA"`) and punchy reaction tags (`"GANGSTER?"`, `"NAAM BHI FILMI!"`).
+
+### Rule 6 — Snug 4-Edge Jagged Torn-White Captions + Configurable Watermark (`@Sinket-X`)
+- **Watermark**: Drawn automatically via `CE.drawWatermark(ctx)` centered directly ABOVE the caption strip (`y = 898`, ~70.2% H), translucent warm cream Anton uppercase with readability shadow.
+  - Default is **`@Sinket-X`**.
+  - User can override via `--watermark="@Handle"` (or `--wm=`, `WATERMARK=`, `?wm=`, `CE.setWatermark('@Handle')`). Pass `none` or `""` to hide.
+- **Torn Captions**: `CE.drawTornCaption(ctx, 'JO CHEHRA *DARATA* THA', prog, idx)`
+  - High-detail 4-edge jagged torn white paper strip (`#FAF8F2`) with deep physical drop shadow.
+  - Snug dynamic width (tight scrap for 1 word like `"*DO*"`, wider strip for 3–4 words).
+  - Wrap emphasized keyword(s) in `*asterisks*` to render them vibrant scarlet (`#DF1C18`) from frame 1.
+  - Strictly 2–4 words per card; zero overlap across shot boundaries.
+
+### Rule 7 — Signature Torn-Paper Transitions (Mix & Match to Story Beats!)
+- `tornWipeL` / `tornWipeR` (`transitionTornWipe`): High-detail jagged white torn-paper edge sweeping horizontally with cast shadow — standard scene switch (`dur: 0.45s`).
+- `tornSplit` (`transitionTornSplit`): **Dramatic center paper rip-open!** Tears Scene A vertically down a jagged zigzag seam and pulls both torn halves apart left & right to reveal Scene B underneath — use for major story twists & emotional turns (`dur: 0.55–0.60s`).
+- `zoomCut` (`transitionZoomCut`): Smooth punch-in cross-blend (e.g. exterior vehicle → cutaway interior, `dur: 0.45s`).
+- `whip` / `cut`: Snappy whip pan or 2-frame settle hard cut for comedic/impact beats.
+
+### Rule 8 — Explicit Font Preloading & Zero-Audio Delivery Spec
+- **ALWAYS preload fonts explicitly before frame 0** in `index.html`:
+  ```js
+  await Promise.all([
+    document.fonts.load('54px "Anton"'),
+    document.fonts.load('28px "Anton"'),
+    document.fonts.load('32px "Patrick Hand"'),
+  ]);
+  await document.fonts.ready;
+  ```
+- **Final MP4 verification**: `720×1280`, `30fps`, `h264`, `pix_fmt=yuv420p`, `color_range=tv`, **ZERO audio streams (`-an`)**.
+- Always run `node render.js --preview`, stitch a 4×4 contact sheet, inspect visually side-by-side before full render!
+
+---
+
+## Legacy Engines & Playbooks (Engines 1–3, V6–V8.1 Reference)
+
 # SKILL — Paper-Cutout Story Reel Generator (AI Agent Guide)
 
 > **Skill name:** `paper-reel-engine`

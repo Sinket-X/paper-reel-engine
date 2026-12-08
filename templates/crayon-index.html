@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>V9 Watercolor Storybook Reel Stage</title>
+  <style>
+    @font-face { font-family: 'Anton'; src: url('/fonts/Anton-Regular.ttf') format('truetype'); }
+    @font-face { font-family: 'Patrick Hand'; src: url('/fonts/PatrickHand-Regular.ttf') format('truetype'); }
+    @font-face { font-family: 'Courier Prime'; src: url('/fonts/CourierPrime-Bold.ttf') format('truetype'); font-weight: 700; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 720px; height: 1280px; overflow: hidden; background: #141118; }
+    canvas { display: block; width: 720px; height: 1280px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="720" height="1280"></canvas>
+  <script src="/crayon/crayon-engine.js"></script>
+  <script src="scenes.js"></script>
+  <script src="timeline.js"></script>
+  <script>
+    const stage = document.getElementById('stage');
+    const ctx = stage.getContext('2d');
+    const canvasToBlob = (c, type, q) => new Promise((res) => c.toBlob(res, type, q));
+
+    window.runRenderJob = async function (mode) {
+      try {
+        await Promise.all([
+          document.fonts.load('54px "Anton"'),
+          document.fonts.load('28px "Anton"'),
+          document.fonts.load('32px "Patrick Hand"'),
+          document.fonts.load('24px "Courier Prime"'),
+        ]);
+        await document.fonts.ready;
+        const params = new URLSearchParams(window.location.search);
+        const wm = params.get('wm');
+        if (wm !== null) window.CrayonEngine.setWatermark(wm);
+
+        const TL = window.StoryTimeline || window.CrayonTimeline;
+        if (mode === 'preview') {
+          const dur = TL.DURATION;
+          for (let i = 0; i < 16; i++) {
+            const t = (dur / 16) * i + 0.45;
+            TL.renderFrameAtTime(ctx, Math.min(dur - 0.05, t));
+            const blob = await canvasToBlob(stage, 'image/jpeg', 0.94);
+            await fetch(`/preview-frame?idx=${i}&t=${t.toFixed(2)}`, { method: 'POST', body: blob });
+          }
+          await fetch('/done', { method: 'POST' });
+          return;
+        }
+        const total = TL.TOTAL_FRAMES;
+        const fps = TL.FPS || 30;
+        for (let f = 0; f < total; f++) {
+          TL.renderFrameAtTime(ctx, f / fps);
+          const blob = await canvasToBlob(stage, 'image/jpeg', 0.95);
+          await fetch(`/frame?f=${f}`, { method: 'POST', body: blob });
+        }
+        await fetch('/done', { method: 'POST' });
+      } catch (err) {
+        await fetch('/error', { method: 'POST', body: String(err && err.stack ? err.stack : err) });
+      }
+    };
+
+    window.addEventListener('load', () => {
+      const mode = new URLSearchParams(window.location.search).get('mode');
+      if (mode) window.runRenderJob(mode);
+    });
+  </script>
+</body>
+</html>

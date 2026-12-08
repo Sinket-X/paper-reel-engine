@@ -8,9 +8,9 @@
   const S = window.CrayonScenes;
   const { W, H } = CE;
 
-  // watermark is configurable via ?wm=... (feature), default @SINKETX
+  // watermark is configurable via ?wm=... (feature), default @Sinket-X
   const wmParam = new URLSearchParams(window.location.search).get('wm');
-  if (wmParam) CE.setWatermark(wmParam);
+  if (wmParam !== null) CE.setWatermark(wmParam);
 
   const SHOTS = [
     { id: 's01_nightRoom', dur: 3.0, zoom: true, trans: { type: 'cut', dur: 0.05 }, night: true,
