@@ -1,140 +1,14 @@
-// ============================================================================
-// SCENES — WARREN BUFFETT: "COLA KA BADSHAH" crayon storybook reel
-// Dense v3 dressing: paper-weave finish (engine), light pools, shelves, tags,
-// clocks, stones. Character: elder white-hair glasses Buffett + young/kid.
 (function () {
   const CE = window.CrayonEngine;
   const { W, H } = CE;
   const { toonStage, bokehNight, toonFill, rr, ell, caps,
-          drawHumanChar, mulberry32, adjustHex, blotchCanvas } = CE;
+          drawHumanChar, mulberry32, adjustHex, blotchCanvas,
+          lightPool, rug, roomShell, decorateRoom, pottedPlant, plushBookshelf,
+          posterTaped, windowNightCity, lightShaft, ceilingLamp, armchair,
+          papersStack, wallFrame, shelfBox, hangingTags, wallClock, moonWindow,
+          floorStones, bushes, fgDepthProps } = CE;
 
   const rad = (d) => (d * Math.PI) / 180;
-
-  // ------------------------------------------------------------ set helpers --
-  function lightPool(ctx, x, y, r, col = 'rgba(255, 202, 120,', a = 0.34) {
-    const g = ctx.createRadialGradient(x, y, 8, x, y, r);
-    g.addColorStop(0, `${col} ${a})`);
-    g.addColorStop(0.55, `${col} ${(a * 0.45).toFixed(2)})`);
-    g.addColorStop(1, `${col} 0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-
-  function rug(ctx, x, y, w, h, c1 = '#A5604E') {
-    toonFill(ctx, (c) => ell(c, x, y, w / 2, h / 2), c1);
-    ctx.strokeStyle = 'rgba(255,252,240,0.45)';
-    ctx.lineWidth = 4;
-    ell(ctx, x, y, w / 2 - 14, h / 2 - 10);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(70, 40, 30, 0.16)';
-    ctx.lineWidth = 2.4;
-    for (let i = 1; i < 4; i++) {
-      ell(ctx, x, y, (w / 2) * (1 - i * 0.16), (h / 2) * (1 - i * 0.16));
-      ctx.stroke();
-    }
-  }
-
-  function wallFrame(ctx, x, y, w, h, seed, bg = '#C9A96E') {
-    toonFill(ctx, (c) => rr(c, x, y, w, h, 8), bg);
-    ctx.strokeStyle = 'rgba(70, 48, 32, 0.55)';
-    ctx.lineWidth = 5;
-    rr(ctx, x, y, w, h, 8);
-    ctx.stroke();
-    const rng = mulberry32(seed);
-    const cols = ['#B23A34', '#3E6FA8', '#D9A13B', '#5E8C61'];
-    for (let i = 0; i < 4; i++) {
-      ctx.strokeStyle = cols[i % 4];
-      ctx.lineWidth = 9;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x + 16 + i * (w - 30) / 4, y + h * 0.3);
-      ctx.lineTo(x + 16 + i * (w - 30) / 4, y + h * (0.3 + rng() * 0.45));
-      ctx.stroke();
-    }
-  }
-
-  function shelfBox(ctx, x, y, w, h, c) {
-    toonFill(ctx, (c2) => rr(c2, x, y, w, h, 6), c);
-    ctx.strokeStyle = 'rgba(60, 40, 26, 0.5)';
-    ctx.lineWidth = 3;
-    rr(ctx, x, y, w, h, 6);
-    ctx.stroke();
-  }
-
-  function hangingTags(ctx, x0, x1, y, seed, texts) {
-    ctx.strokeStyle = 'rgba(70, 48, 32, 0.5)';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(x0, y);
-    ctx.quadraticCurveTo((x0 + x1) / 2, y + 26, x1, y);
-    ctx.stroke();
-    const rng = mulberry32(seed);
-    const cols = ['#D9A13B', '#B23A34', '#5E8C61', '#3E6FA8'];
-    texts.forEach((txt, i) => {
-      const fx = x0 + (i + 0.5) / texts.length * (x1 - x0) + (rng() - 0.5) * 20;
-      const fy = y + 10 + Math.sin((i + 0.5) / texts.length * Math.PI) * 22;
-      ctx.strokeStyle = 'rgba(70, 48, 32, 0.6)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy + 16); ctx.stroke();
-      toonFill(ctx, (c) => rr(c, fx - 34, fy + 16, 68, 26, 5), cols[i % cols.length]);
-      ctx.fillStyle = 'rgba(250, 246, 234, 0.9)';
-      ctx.font = '14px "Anton", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(txt, fx, fy + 33);
-    });
-  }
-
-  function wallClock(ctx, x, y, r, t) {
-    toonFill(ctx, (c) => ell(c, x, y, r, r), '#E8DCC2');
-    ctx.strokeStyle = 'rgba(70, 48, 32, 0.6)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    const a = rad((t * 30) % 360) - Math.PI / 2;
-    ctx.strokeStyle = '#3E322C';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62);
-    ctx.stroke();
-    ctx.fillStyle = '#3E322C';
-    ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function floorStones(ctx, seed, y0, y1, n = 12) {
-    const rng = mulberry32(seed);
-    for (let i = 0; i < n; i++) {
-      const x = rng() * W;
-      const y = y0 + rng() * (y1 - y0);
-      const r = 6 + rng() * 16;
-      ctx.fillStyle = 'rgba(58, 42, 30, 0.18)';
-      ell(ctx, x, y, r, r * 0.42);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 248, 230, 0.14)';
-      ell(ctx, x - r * 0.2, y - r * 0.14, r * 0.72, r * 0.3);
-      ctx.fill();
-    }
-  }
-
-  function moonWindow(ctx, x, y, w, h, t) {
-    toonFill(ctx, (c) => rr(c, x, y, w, h, 22), '#243055');
-    ctx.fillStyle = 'rgba(255,244,210,0.9)';
-    ctx.beginPath();
-    ctx.arc(x + w * 0.62, y + h * 0.3, 26, 0, Math.PI * 2);
-    ctx.fill();
-    const rng = mulberry32(44);
-    for (let i = 0; i < 10; i++) {
-      ctx.fillStyle = `rgba(255,250,224,${0.35 + rng() * 0.4})`;
-      ctx.beginPath();
-      ctx.arc(x + rng() * w, y + rng() * h, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(60, 44, 34, 0.85)';
-    ctx.lineWidth = 5;
-    rr(ctx, x, y, w, h, 22);
-    ctx.stroke();
-    toonFill(ctx, (c) => rr(c, x - 26, y - 18, 30, h + 36, 12), '#9E6257');
-    toonFill(ctx, (c) => rr(c, x + w - 4, y - 18, 30, h + 36, 12), '#9E6257');
-  }
 
   function nightstandLamp(ctx, x, y, t) {
     toonFill(ctx, (c) => rr(c, x - 24, y - 44, 48, 44, 8), '#7E5636');
@@ -156,8 +30,14 @@
 
   function deskTop(ctx, x, y, w, h = 16) {
     toonFill(ctx, (c) => rr(c, x - w / 2, y, w, h, 7), '#7E5636');
+    ctx.strokeStyle = 'rgba(255, 248, 230, 0.35)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x - w / 2 + 14, y + 5); ctx.lineTo(x + w / 2 - 30, y + 5); ctx.stroke();
     toonFill(ctx, (c) => caps(c, x - w / 2 + 10, y + h, x - w / 2 + 10, y + 90, 7, 6), '#63452B');
     toonFill(ctx, (c) => caps(c, x + w / 2 - 10, y + h, x + w / 2 - 10, y + 90, 7, 6), '#63452B');
+    ctx.fillStyle = 'rgba(24, 14, 12, 0.16)';
+    ell(ctx, x, y + 96, w * 0.42, 10);
+    ctx.fill();
   }
 
   function coinStack(ctx, x, y, n, s = 1) {
@@ -168,12 +48,11 @@
       ctx.stroke();
     }
     ctx.fillStyle = '#A5822E';
-    ctx.font = `bold ${13 * s}px "Anton", sans-serif`;
+    ctx.font = `${13 * s}px "Anton", sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillText('$', x, y - n * 9 * s - 6 * s + 5);
   }
 
-  // cola bottle — red cap, white label band, dark drink
   function colaBottle(ctx, x, y, s = 1) {
     ctx.save();
     ctx.translate(x, y);
@@ -197,7 +76,6 @@
     ctx.restore();
   }
 
-  // red cola crate with bottle bumps + white band
   function colaCrate(ctx, x, y, w, h, label = 'COLA') {
     toonFill(ctx, (c) => rr(c, x - w / 2, y - h, w, h, 8), '#A5483E');
     ctx.strokeStyle = 'rgba(60, 30, 24, 0.5)';
@@ -268,7 +146,6 @@
     ctx.fillText(year, x + w / 2, y + h * 0.19);
     ctx.fillStyle = 'rgba(60, 44, 34, 0.75)';
     ctx.font = `${h * 0.13}px "Anton", sans-serif`;
-    const rng = mulberry32(9);
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 4; c++) {
         if (r === 0 && c > 2) continue;
@@ -376,16 +253,21 @@
     }
   }
 
+  function cashStacks(ctx, x, y) {
+    for (const [dx, dy, n] of [[-40, 0, 4], [30, 6, 3], [-6, -8, 5]]) {
+      for (let i = 0; i < n; i++) {
+        toonFill(ctx, (c) => rr(c, x + dx - 34, y + dy - i * 9 - 12, 68, 14, 4), '#6F9060');
+        ctx.fillStyle = 'rgba(255,253,246,0.75)';
+        ctx.beginPath(); ctx.arc(x + dx, y + dy - i * 9 - 5, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
   // ================================================================ SCENES ====
   // S01 — kid Warren counting coins under lamp at night
   function s01_coinRoom(ctx, lt, t) {
-    toonStage(ctx, '#332F58', '#4E4370', 201, 980, '#39325C');
-    bokehNight(ctx, 21, 600, 150, 'rgba(120, 100, 210,');
-    moonWindow(ctx, 60, 240, 180, 220, t);
-    hangingTags(ctx, 300, 560, 300, 12, ['DIME', 'PENNY']);
-    shelfBox(ctx, 620, 400, 90, 26, '#7E5636');
-    shelfBox(ctx, 620, 440, 90, 24, '#63452B');
-    wallClock(ctx, 420, 400, 32, t);
+    roomShell(ctx, { floorY: 980, wallTop: '#332F58', wallBot: '#4E4370', floorCol: '#39325C', seed: 201, style: 'planks' });
+    decorateRoom(ctx, 201, 980, { window: [60, 240, 180, 220], tags: ['DIME', 'PENNY'], art: 1 }, t);
     rug(ctx, 360, 1160, 640, 170, '#3E5C86');
     drawHumanChar(ctx, {
       x: 300, y: 1165, scale: 1.4, child: true, seed: 5, halo: true,
@@ -403,11 +285,8 @@
 
   // S02 — abacus-grade counting: kid + big coin piles, math doodles
   function s02_counting(ctx, lt, t) {
-    toonStage(ctx, '#3A345E', '#5A4C78', 202, 1000, '#423A64');
-    bokehNight(ctx, 22, 120, 140, 'rgba(130, 105, 210,');
-    wallFrame(ctx, 480, 300, 140, 100, 9, '#C9A96E');
-    shelfBox(ctx, 40, 350, 120, 26, '#63452B');
-    shelfBox(ctx, 40, 390, 120, 24, '#7E5636');
+    roomShell(ctx, { floorY: 1000, wallTop: '#3A345E', wallBot: '#5A4C78', floorCol: '#423A64', seed: 202, style: 'planks' });
+    decorateRoom(ctx, 202, 1000, { art: 1, tags: ['MATH'] }, t);
     // chalk math doodles
     ctx.strokeStyle = 'rgba(240, 234, 220, 0.5)';
     ctx.lineWidth = 3;
@@ -435,17 +314,12 @@
 
   // S03 — teen devouring investing books (library wall)
   function s03_books(ctx, lt, t) {
-    toonStage(ctx, '#5E5270', '#866A70', 203, 1010, '#6E5868');
-    // tall bookshelf
-    for (let r = 0; r < 4; r++) {
-      shelfBox(ctx, 130, 300 + r * 90, 180, 26, r % 2 ? '#7E5636' : '#63452B');
-      const rng = mulberry32(31 + r);
-      for (let b = 0; b < 6; b++) {
-        ctx.fillStyle = ['#A5483E', '#3E6FA8', '#5E8C61', '#C2913A', '#9E6257', '#6E6255'][Math.floor(rng() * 6)];
-        ctx.fillRect(60 + b * 27, 262 + r * 90, 18, 34);
-      }
-    }
-    hangingTags(ctx, 420, 680, 280, 14, ['VALUE', 'GURU']);
+    roomShell(ctx, { floorY: 1010, wallTop: '#5E5270', wallBot: '#866A70', floorCol: '#6E5868', seed: 203, style: 'planks' });
+    plushBookshelf(ctx, 40, 290, 215, 340, 203);
+    plushBookshelf(ctx, 500, 310, 195, 310, 204);
+    hangingTags(ctx, 300, 470, 240, 14, ['VALUE', 'GURU']);
+    lightShaft(ctx, 360, 240, 200, 620, 0.10, t);
+    pottedPlant(ctx, 660, 1008, 0.95, 33);
     rug(ctx, 360, 1160, 700, 180, '#5E4A5C');
     drawHumanChar(ctx, {
       x: 420, y: 1185, scale: 1.4, seed: 7, halo: true,
@@ -470,11 +344,9 @@
 
   // S04 — 11 saal: first stock buy, ticker board + certificate
   function s04_firststock(ctx, lt, t) {
-    toonStage(ctx, '#4A4468', '#6E5878', 204, 1010, '#463F66');
-    bokehNight(ctx, 24, 600, 140, 'rgba(120, 100, 210,');
+    roomShell(ctx, { floorY: 1010, wallTop: '#4A4468', wallBot: '#6E5878', floorCol: '#463F66', seed: 204, style: 'planks' });
     tickerBoard(ctx, 360, 420, 420, 210, t);
-    hangingTags(ctx, 90, 300, 260, 17, ['STOCK']);
-    shelfBox(ctx, 600, 700, 110, 24, '#63452B');
+    decorateRoom(ctx, 204, 1010, { tags: ['STOCK'], art: 1, clock: false }, t);
     rug(ctx, 360, 1170, 720, 180, '#3E3860');
     // stock certificate
     ctx.save();
@@ -541,12 +413,13 @@
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(526, 1166); ctx.lineTo(594, 1166); ctx.moveTo(526, 1180); ctx.lineTo(594, 1180); ctx.stroke();
     hangingTags(ctx, 60, 260, 300, 23, ['5 AM']);
+    fgDepthProps(ctx, 205);
     floorStones(ctx, 31, 1200, 1265, 6);
   }
 
   // S06 — young Buffett office: desk, papers, adding machine, partner
   function s06_office(ctx, lt, t) {
-    toonStage(ctx, '#C9B088', '#A67E58', 206, 1010, '#9B7E55');
+    roomShell(ctx, { floorY: 1010, wallTop: '#C9B088', wallBot: '#A67E58', floorCol: '#9B7E55', seed: 206, style: 'planks' });
     ctx.strokeStyle = 'rgba(60,44,34,0.25)';
     ctx.lineWidth = 3;
     for (let i = 0; i < 5; i++) {
@@ -557,9 +430,7 @@
     }
     lightPool(ctx, 220, 480, 300, 'rgba(255, 226, 170,', 0.20);
     wallClock(ctx, 600, 320, 34, t);
-    hangingTags(ctx, 90, 300, 250, 27, ['712%']);
-    shelfBox(ctx, 610, 420, 100, 24, '#63452B');
-    shelfBox(ctx, 610, 460, 100, 22, '#7E5636');
+    decorateRoom(ctx, 206, 1010, { tags: ['712%'], art: 1, clock: false, lamp: false, shelf: false, boxes: true, plant: true }, t);
     rug(ctx, 360, 1160, 720, 190, '#A08A66');
     deskTop(ctx, 240, 1020, 300);
     // paper sheets on desk
@@ -594,6 +465,7 @@
   // S07 — Omaha return: simple house, mom waves, suitcase
   function s07_omaha(ctx, lt, t) {
     toonStage(ctx, '#7A9EC0', '#C2A47C', 207, 1010, '#9B7E55');
+    fgDepthProps(ctx, 207);
     toonFill(ctx, (c) => ell(c, 130, 210, 46, 46), '#E9C95C');
     // clouds
     ctx.fillStyle = 'rgba(245, 242, 234, 0.75)';
@@ -634,34 +506,11 @@
     bushes(ctx, 1240, 40, 6);
   }
 
-  function bushes(ctx, y, h, seed) {
-    const rng = mulberry32(seed);
-    for (let i = 0; i < 9; i++) {
-      const bx = i * 92 - 30 + rng() * 20;
-      const bh = h * (0.7 + rng() * 0.5);
-      toonFill(ctx, (c) => {
-        c.moveTo(bx, y + h);
-        c.quadraticCurveTo(bx - 10, y + h - bh * 0.6, bx + 24, y + h - bh);
-        c.quadraticCurveTo(bx + 46, y + h - bh * 1.12, bx + 70, y + h - bh * 0.55);
-        c.quadraticCurveTo(bx + 92, y + h - bh * 0.2, bx + 92, y + h);
-        c.closePath();
-      }, '#5E7A4A', { outlineW: 3.4 });
-      for (let f = 0; f < 3; f++) {
-        ctx.fillStyle = ['#D98A8A', '#E8C765', '#B9D3E8'][f];
-        ctx.beginPath();
-        ctx.arc(bx + 18 + rng() * 56, y + h - rng() * bh * 0.6 - 8, 3.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-
   // S08 — cola discovery: red crates + bottles, Buffett first sip glow
   function s08_cola(ctx, lt, t) {
-    toonStage(ctx, '#8A5A50', '#C9825E', 208, 1010, '#9B5E50');
+    roomShell(ctx, { floorY: 1010, wallTop: '#8A5A50', wallBot: '#C9825E', floorCol: '#9B5E50', seed: 208, style: 'planks' });
     lightPool(ctx, 360, 820, 340, 'rgba(255, 190, 110,', 0.28);
-    wallFrame(ctx, 70, 300, 130, 100, 15, '#B98A5A');
-    wallClock(ctx, 620, 340, 32, t);
-    hangingTags(ctx, 380, 660, 260, 29, ['FIZZ', 'KOLO']);
+    decorateRoom(ctx, 208, 1010, { tags: ['FIZZ', 'KOLO'], art: 1, clock: false }, t);
     // crate pyramid
     colaCrate(ctx, 170, 1050, 190, 90);
     colaCrate(ctx, 400, 1050, 190, 90);
@@ -691,12 +540,10 @@
 
   // S09 — 1988: sab laga diya — cash stacks → cola crates, calendar
   function s09_1988(ctx, lt, t) {
-    toonStage(ctx, '#443E60', '#645270', 209, 1010, '#3E3860');
-    bokehNight(ctx, 61, 600, 140, 'rgba(140, 110, 200,');
+    roomShell(ctx, { floorY: 1010, wallTop: '#443E60', wallBot: '#645270', floorCol: '#3E3860', seed: 209, style: 'planks' });
     lightPool(ctx, 360, 560, 320, 'rgba(255, 202, 120,', 0.22);
     calendarWall(ctx, 80, 300, 130, 170, '1988');
-    hangingTags(ctx, 420, 660, 280, 33, ['ALL IN']);
-    shelfBox(ctx, 600, 780, 100, 24, '#63452B');
+    decorateRoom(ctx, 209, 1010, { tags: ['ALL IN'], art: 1, plant: false, lamp: false, clock: false }, t);
     rug(ctx, 360, 1170, 720, 180, '#463F66');
     deskTop(ctx, 380, 1030, 420);
     cashStacks(ctx, 250, 985);
@@ -734,21 +581,11 @@
     floorStones(ctx, 61, 1200, 1265, 6);
   }
 
-  function cashStacks(ctx, x, y) {
-    for (const [dx, dy, n] of [[-40, 0, 4], [30, 6, 3], [-6, -8, 5]]) {
-      for (let i = 0; i < n; i++) {
-        toonFill(ctx, (c) => rr(c, x + dx - 34, y + dy - i * 9 - 12, 68, 14, 4), '#6F9060');
-        ctx.fillStyle = 'rgba(255,253,246,0.75)';
-        ctx.beginPath(); ctx.arc(x + dx, y + dy - i * 9 - 5, 5, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-  }
-
   // S10 — doubt: dark, shocked neighbors pointing
   function s10_doubt(ctx, lt, t) {
-    toonStage(ctx, '#2C2848', '#463C5E', 210, 1010, '#322C50');
-    bokehNight(ctx, 71, 120, 140, 'rgba(120, 100, 210,');
+    roomShell(ctx, { floorY: 1010, wallTop: '#2C2848', wallBot: '#463C5E', floorCol: '#322C50', seed: 210, style: 'planks' });
     lightPool(ctx, 360, 760, 300, 'rgba(255, 202, 120,', 0.16);
+    decorateRoom(ctx, 210, 1010, { art: 1, window: [560, 260, 150, 200], lamp: false, clock: false, tags: ['RISK?'] }, t);
     colaCrate(ctx, 300, 1010, 170, 80);
     colaBottle(ctx, 470, 990, 0.9);
     rug(ctx, 360, 1170, 720, 170, '#3E3860');
@@ -781,13 +618,11 @@
 
   // S11 — patience years: calendar X'd, sipping cola calmly
   function s11_patience(ctx, lt, t) {
-    toonStage(ctx, '#4E4468', '#6E5878', 211, 1010, '#4A4066');
-    bokehNight(ctx, 81, 600, 140, 'rgba(130, 105, 210,');
+    roomShell(ctx, { floorY: 1010, wallTop: '#4E4468', wallBot: '#6E5878', floorCol: '#4A4066', seed: 211, style: 'planks' });
     calendarWall(ctx, 90, 320, 130, 170, '1998');
     calendarWall(ctx, 250, 320, 130, 170, '2008');
-    shelfBox(ctx, 600, 420, 110, 24, '#63452B');
-    shelfBox(ctx, 600, 460, 110, 22, '#7E5636');
-    hangingTags(ctx, 430, 650, 280, 35, ['10Y', '20Y']);
+    posterTaped(ctx, 480, 300, 150, 110, 35, 'quote');
+    decorateRoom(ctx, 211, 1010, { tags: ['10Y', '20Y'], art: 0, lamp: false, clock: false, shelf: false, boxes: false, plant: true }, t);
     rug(ctx, 360, 1170, 720, 180, '#463F66');
     // growing coke chart line
     ctx.strokeStyle = 'rgba(111, 191, 122, 0.75)';
@@ -815,11 +650,10 @@
 
   // S12 — wealth grows: gold piles rise around calm Buffett
   function s12_growth(ctx, lt, t) {
-    toonStage(ctx, '#544868', '#7E6270', 212, 1010, '#544A64');
+    roomShell(ctx, { floorY: 1010, wallTop: '#544868', wallBot: '#7E6270', floorCol: '#544A64', seed: 212, style: 'planks' });
     lightPool(ctx, 360, 800, 360, 'rgba(255, 210, 130,', 0.26);
     wallClock(ctx, 100, 350, 32, t);
-    wallFrame(ctx, 540, 300, 140, 100, 25, '#B98A5A');
-    hangingTags(ctx, 200, 460, 300, 37, ['$100B']);
+    decorateRoom(ctx, 212, 1010, { tags: ['$100B'], art: 1, clock: false, lamp: false }, t);
     rug(ctx, 360, 1170, 720, 180, '#544A64');
     drawHumanChar(ctx, {
       x: 360, y: 1205, scale: 1.4, seed: 19, halo: true,
@@ -848,13 +682,9 @@
 
   // S13 — simple life: burger + cherry cola + same old house interior
   function s13_simple(ctx, lt, t) {
-    toonStage(ctx, '#C9B088', '#A67E58', 213, 1010, '#9B7E55');
+    roomShell(ctx, { floorY: 1010, wallTop: '#C9B088', wallBot: '#A67E58', floorCol: '#9B7E55', seed: 213, style: 'planks' });
     lightPool(ctx, 360, 700, 320, 'rgba(255, 226, 170,', 0.22);
-    wallFrame(ctx, 80, 300, 130, 100, 27, '#B98A5A');
-    wallClock(ctx, 620, 340, 32, t);
-    hangingTags(ctx, 400, 660, 280, 39, ['OMAHA']);
-    shelfBox(ctx, 610, 430, 100, 24, '#63452B');
-    shelfBox(ctx, 610, 470, 100, 22, '#7E5636');
+    decorateRoom(ctx, 213, 1010, { tags: ['OMAHA'], art: 1, clock: false }, t);
     rug(ctx, 360, 1170, 720, 180, '#A08A66');
     deskTop(ctx, 380, 1040, 460, 18);
     burger(ctx, 300, 1000, 1.2);
@@ -873,8 +703,9 @@
 
   // S14 — giving pledge: daulat bant diya — heart + gift boxes + crowd
   function s14_giving(ctx, lt, t) {
-    toonStage(ctx, '#6E5A78', '#9E6E70', 214, 1010, '#6E585E');
+    roomShell(ctx, { floorY: 1010, wallTop: '#6E5A78', wallBot: '#9E6E70', floorCol: '#6E585E', seed: 214, style: 'planks' });
     lightPool(ctx, 360, 640, 340, 'rgba(255, 202, 140,', 0.26);
+    decorateRoom(ctx, 214, 1010, { art: 1, tags: ['GIVE'], clock: false, lamp: false, plant: true }, t);
     heartBig(ctx, 360, 560, 1.5, t);
     // gift boxes
     for (const [gx, gy, gc] of [[150, 1010, '#A5483E'], [230, 1040, '#4A6EA0'], [560, 1020, '#5E8C61'], [620, 1060, '#C2913A']]) {

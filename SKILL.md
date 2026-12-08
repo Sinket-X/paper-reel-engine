@@ -330,14 +330,36 @@ pose: { mood:'neutral'|'happy'|'laugh'|'sad'|'cry'|'shock'|'angry'|'grit'|'deter
 Blinks at ~31% duty-cycle per seed; idle sway/walk bounce automatic. Scale ~1.35-1.5 fills
 the 720x1280 frame like the reference (feet y≈1180-1215); ~0.82-0.9 for design sheets.
 
+## ENVIRONMENT-FIRST RULE (the soul of the reel)
+AI characters design kar leta hai; environments hi reel ko zinda rakhte hain. Har scene mein:
+1. `roomShell(ctx, {floorY, wallTop, wallBot, floorCol, seed, style:'planks'|'checker'|'flat'})`
+   — gradient wall + crayon texture + ceiling shadow + plank/checker floor + baseboard
+   trim + wall-floor ambient occlusion.
+2. `decorateRoom(ctx, seed, floorY, opts, t)` — seeded set dressing: windowNightCity
+   (city lights) + lightShaft with drifting dust, or swaying ceilingLamp; 1-2 art pieces
+   (posterTaped w/ tape corners: rocket|chart|quote|math, or wallFrame photos);
+   plushBookshelf w/ individual leaning books + tiny plant; hangingTags; wallClock;
+   pottedPlant; papersStack; ambientDust.
+3. Depth: far wall art → mid furniture/characters → `fgDepthProps()` dark foreground
+   blobs for cinematic depth.
+4. Contact shadows under every furniture piece; light pools over scenes.
+Rule: story beat ke hisaab se elements SOCHO pehle (kahan hai? kis time? kis mood?)
+then props pick karo — empty walls = dead reel.
+
 ## Scene helpers
-toonStage (crayon wall+floor) · checkeredFloor (perspective tiles) · bokehNight (moon+dots) ·
-toonFill/rr/ell/caps (bold-outline primitives) · moonWindow, lampGlow, thoughtBubble,
-skyline, crayonRocket/Bus, smokePlume, bigFlame, confetti, bunting, crowdMinis...
+toonStage (flat wall+floor, outdoor use) · checkeredFloor · bokehNight ·
+toonFill/rr/ell/caps · moonWindow, lampGlow, thoughtBubble, skyline, crayonRocket/Bus,
+smokePlume, bigFlame, confetti, bunting, crowdMinis · roomShell, decorateRoom,
+plushBookshelf, posterTaped, windowNightCity, lightShaft, ceilingLamp, armchair,
+pottedPlant, papersStack, wallFrame, shelfBox, hangingTags, wallClock, floorStones,
+bushes, fgDepthProps, ambientDust, rug, lightPool, floorPlanks
 
 ## Captions & overlays
-- `CrayonEngine.drawTornCaption(ctx, 'SAB *HANSTE* THE', prog, index, y=1140)` —
-  `*word*` renders crimson; current word pops on beat. ~34 strip per reel.
+- `CrayonEngine.drawTornCaption(ctx, 'SAB *HANSTE THE* US PE', prog, index, y=1012)` —
+  reference-exact: snug white torn strip at ~78% height (default y), chunky torn
+  edges, drop shadow, whole-strip spring pop. `*keyword*` (single or MULTI-WORD,
+  e.g. '*PEHLA SHARE*') renders fixed crimson from frame one — NO per-word cycling.
+  ~34 strip per reel. Watermark sits above the strip (H*0.688).
 - `drawHookTag(ctx, 'HOOK QUESTION?', prog, {y,tilt})` — yellow tilted tag at top.
 - `drawPartBadge(ctx, partN, prog)` — red PART bubble beside the hook.
 - `drawWatermark(ctx)` / `setWatermark('@HANDLE')` — subtle center watermark on every

@@ -816,60 +816,67 @@
   // TYPOGRAPHY — torn caption strip w/ crimson keyword (*word* syntax),
   // yellow hook tag, red PART badge, configurable watermark.
   // ============================================================================
-  function drawTornCaption(ctx, phrase, prog, index, y = 1140) {
-    // phrase supports *word* → crimson
+  function drawTornCaption(ctx, phrase, prog, index, y = 1012) {
+    // Reference-exact: snug white torn strip at ~78% height, chunky torn edges,
+    // fixed crimson keyword (*word*), whole-strip spring pop, drop shadow.
+    // NO per-word cycling — the keyword is red from the first frame.
     const parts = phrase.split(' ');
     const words = [];
+    let redOn = false;
     for (const p of parts) {
-      const m = p.match(/^\*(.*)\*$/);
-      words.push({ w: m ? m[1] : p, red: !!m });
+      let w = p;
+      let isRed = redOn;
+      if (w[0] === '*') { redOn = true; isRed = true; w = w.slice(1); }
+      if (w.length > 0 && w[w.length - 1] === '*') { redOn = false; isRed = true; w = w.slice(0, -1); }
+      if (w.length > 0) words.push({ w, red: isRed });
     }
     ctx.save();
-    ctx.font = '54px "Anton", sans-serif';
+    ctx.font = '50px "Anton", sans-serif';
     const spaceW = ctx.measureText(' ').width;
     const totalW = words.reduce((a, o) => a + ctx.measureText(o.w).width, 0) + spaceW * (words.length - 1);
-    const stripW = Math.min(W - 40, totalW + 56);
-    const stripH = 88;
+    const stripW = Math.min(W - 60, totalW + 56);
+    const stripH = 84;
     const cx = W / 2;
 
     const rng = mulberry32(index * 977 + 5);
     ctx.save();
     ctx.translate(cx, y);
-    ctx.rotate(Math.sin(index * 1.7) * 0.006);
+    // spring pop of the whole strip
+    const pop = 1 - Math.pow(1 - Math.min(1, prog * 8), 3);
+    const sc = 0.88 + 0.12 * pop;
+    ctx.rotate(Math.sin(index * 2.3) * 0.016);
+    ctx.scale(sc, sc);
+    // torn path (chunky jagged top + bottom)
     ctx.beginPath();
     const hw = stripW / 2;
-    ctx.moveTo(-hw, -stripH / 2 + 4);
-    for (let i = 0; i <= 8; i++) ctx.lineTo(-hw + (stripW / 8) * i, -stripH / 2 + (rng() - 0.5) * 7);
+    ctx.moveTo(-hw, -stripH / 2 + 3);
+    for (let i = 0; i <= 10; i++) ctx.lineTo(-hw + (stripW / 10) * i, -stripH / 2 + (rng() - 0.5) * 14);
     ctx.lineTo(hw, stripH / 2 - 3);
-    for (let i = 8; i >= 0; i--) ctx.lineTo(-hw + (stripW / 8) * i, stripH / 2 + (rng() - 0.5) * 7);
+    for (let i = 10; i >= 0; i--) ctx.lineTo(-hw + (stripW / 10) * i, stripH / 2 + (rng() - 0.5) * 14);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(30, 22, 34, 0.30)';
+    // drop shadow
+    ctx.save();
+    ctx.translate(5, 7);
+    ctx.fillStyle = 'rgba(26, 16, 12, 0.30)';
     ctx.fill();
-    ctx.translate(3, 4);
+    ctx.restore();
+    // torn fiber under-layer + top paper
+    ctx.fillStyle = 'rgba(228, 219, 200, 0.9)';
+    ctx.fill();
+    ctx.save();
+    ctx.translate(-2, -2);
     ctx.fillStyle = '#F7F3EA';
     ctx.fill();
-    ctx.translate(-3, -4);
-    ctx.fillStyle = '#F7F3EA';
-    ctx.fill();
-
-    const pop = Math.min(1, prog * 6);
-    const sc = 0.86 + 0.14 * (1 - Math.pow(1 - pop, 3));
-    const activeIdx = Math.floor(prog * words.length) % words.length;
-
-    ctx.font = '54px "Anton", sans-serif';
+    ctx.restore();
+    // solid text: black + fixed crimson keyword
+    ctx.font = '50px "Anton", sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let wx = -totalW / 2;
-    for (let i = 0; i < words.length; i++) {
-      const m = ctx.measureText(words[i].w).width;
-      ctx.save();
-      ctx.fillStyle = words[i].red || i === activeIdx ? '#D42020' : '#181218';
-      if (words[i].red) ctx.fillStyle = '#D42020';
-      ctx.translate(wx + m / 2, 0);
-      ctx.scale(sc, sc);
-      ctx.translate(-(wx + m / 2), 0);
-      ctx.fillText(words[i].w, wx, 2);
-      ctx.restore();
+    for (const o of words) {
+      const m = ctx.measureText(o.w).width;
+      ctx.fillStyle = o.red ? '#C42020' : '#17121A';
+      ctx.fillText(o.w, wx, 2);
       wx += m + spaceW;
     }
     ctx.restore();
@@ -940,7 +947,7 @@
     ctx.fillStyle = opts.color || '#F7F3EA';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(WATERMARK_TEXT, opts.x ?? W / 2, opts.y ?? H * 0.815);
+    ctx.fillText(WATERMARK_TEXT, opts.x ?? W / 2, opts.y ?? H * 0.688);
     ctx.restore();
   }
 
@@ -1037,6 +1044,567 @@
     }
   }
 
+
+  // ============================================================================
+  // ENVIRONMENT LIBRARY v4 — layered rooms + rich props (the soul of the reel)
+  // Every interior: roomShell() + decorateRoom(). 3 depth layers: far wall art,
+  // mid furniture, near foreground blur. Contact shadows + AO + dust everywhere.
+  // ============================================================================
+  function lightPool(ctx, x, y, r, col = 'rgba(255, 202, 120,', a = 0.34) {
+    const g = ctx.createRadialGradient(x, y, 8, x, y, r);
+    g.addColorStop(0, `${col} ${a})`);
+    g.addColorStop(0.55, `${col} ${(a * 0.45).toFixed(2)})`);
+    g.addColorStop(1, `${col} 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  function floorPlanks(ctx, floorY, seed, base) {
+    const rng = mulberry32(seed);
+    ctx.fillStyle = base;
+    ctx.fillRect(0, floorY, W, H - floorY);
+    const plankH = 46;
+    for (let y = floorY + plankH; y < H; y += plankH) {
+      ctx.strokeStyle = 'rgba(50, 34, 24, 0.22)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    for (let r = 0; r < 7; r++) {
+      const ry = floorY + 10 + r * plankH;
+      const n = 3 + Math.floor(rng() * 2);
+      for (let i = 0; i < n; i++) {
+        const px = rng() * W;
+        ctx.strokeStyle = 'rgba(50, 34, 24, 0.16)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px, ry); ctx.lineTo(px, ry + plankH - 4); ctx.stroke();
+      }
+    }
+    ctx.drawImage(crayonTexCanvas(`texf_${seed}`, seed + 1, 0.12, 0.07), 0, floorY, W, H - floorY, 0, floorY, W, H - floorY);
+  }
+
+  function rug(ctx, x, y, w, h, c1 = '#A5604E') {
+    toonFill(ctx, (c) => ell(c, x, y, w / 2, h / 2), c1);
+    ctx.strokeStyle = 'rgba(255,252,240,0.45)';
+    ctx.lineWidth = 4;
+    ell(ctx, x, y, w / 2 - 14, h / 2 - 10);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(70, 40, 30, 0.16)';
+    ctx.lineWidth = 2.4;
+    for (let i = 1; i < 4; i++) {
+      ell(ctx, x, y, (w / 2) * (1 - i * 0.16), (h / 2) * (1 - i * 0.16));
+      ctx.stroke();
+    }
+  }
+
+  function roomShell(ctx, o = {}) {
+    const floorY = o.floorY ?? 1010;
+    const seed = o.seed ?? 1;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, o.wallTop ?? '#3A345C');
+    g.addColorStop(1, o.wallBot ?? '#5A4C74');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(crayonTexCanvas(`tex_${seed}`, seed, 0.10, 0.05), 0, 0);
+    // ceiling shadow
+    const cg = ctx.createLinearGradient(0, 0, 0, floorY * 0.32);
+    cg.addColorStop(0, 'rgba(20, 12, 24, 0.30)');
+    cg.addColorStop(1, 'rgba(20, 12, 24, 0)');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, 0, W, floorY * 0.32);
+    // floor
+    if (o.style === 'planks') {
+      floorPlanks(ctx, floorY, seed, o.floorCol ?? '#7A5E42');
+    } else if (o.style === 'checker') {
+      checkeredFloor(ctx, floorY, o.floorA ?? '#EFE9F2', o.floorB ?? '#2A2436', o.tile ?? 74);
+    } else {
+      ctx.fillStyle = o.floorCol ?? '#6E5844';
+      ctx.fillRect(0, floorY, W, H - floorY);
+      const fg = ctx.createLinearGradient(0, floorY, 0, H);
+      fg.addColorStop(0, 'rgba(0,0,0,0.20)');
+      fg.addColorStop(0.4, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, floorY, W, H - floorY);
+      ctx.drawImage(crayonTexCanvas(`texf_${seed}`, seed + 1, 0.12, 0.07), 0, floorY, W, H - floorY, 0, floorY, W, H - floorY);
+    }
+    // baseboard trim + its shadow line
+    ctx.fillStyle = o.trimCol ?? 'rgba(240, 232, 214, 0.55)';
+    ctx.fillRect(0, floorY - 16, W, 12);
+    ctx.fillStyle = 'rgba(30, 18, 14, 0.30)';
+    ctx.fillRect(0, floorY - 4, W, 4);
+    // wall-floor ambient occlusion
+    const ao = ctx.createLinearGradient(0, floorY - 26, 0, floorY + 26);
+    ao.addColorStop(0, 'rgba(24, 14, 12, 0)');
+    ao.addColorStop(0.5, 'rgba(24, 14, 12, 0.24)');
+    ao.addColorStop(1, 'rgba(24, 14, 12, 0)');
+    ctx.fillStyle = ao;
+    ctx.fillRect(0, floorY - 26, W, 52);
+  }
+
+  function pottedPlant(ctx, x, y, s = 1, seed = 3, leafCol = '#5E7A4A') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(24, 14, 12, 0.22)';
+    ell(ctx, 0, 2, 40, 9);
+    ctx.fill();
+    toonFill(ctx, (c) => { c.moveTo(-30, -46); c.lineTo(30, -46); c.lineTo(22, 0); c.lineTo(-22, 0); c.closePath(); }, '#A5604E');
+    toonFill(ctx, (c) => rr(c, -34, -54, 68, 14, 5), '#B9715F');
+    ctx.fillStyle = 'rgba(60, 30, 24, 0.5)';
+    ctx.fillRect(-26, -44, 52, 6);
+    const rng = mulberry32(seed);
+    for (let i = 0; i < 7; i++) {
+      const ang = -Math.PI / 2 + (i - 3) * 0.34 + (rng() - 0.5) * 0.16;
+      const len = 46 + rng() * 30;
+      const lx = Math.cos(ang) * len;
+      const ly = -54 + Math.sin(ang) * len;
+      toonFill(ctx, (c) => {
+        c.moveTo(0, -54);
+        c.quadraticCurveTo(lx * 0.55 - 14, -54 + ly * 0.5, lx, ly);
+        c.quadraticCurveTo(lx * 0.55 + 14, -54 + ly * 0.5, 0, -54);
+        c.closePath();
+      }, leafCol, { outlineW: 2.8 });
+      ctx.strokeStyle = 'rgba(30, 40, 24, 0.4)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -54);
+      ctx.quadraticCurveTo(lx * 0.5, -54 + ly * 0.5, lx, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function plushBookshelf(ctx, x, y, w, h, seed = 5) {
+    ctx.save();
+    toonFill(ctx, (c) => rr(c, x - 10, y - 10, w + 20, h + 12, 8), '#8A6842');
+    ctx.strokeStyle = 'rgba(50, 34, 22, 0.7)';
+    ctx.lineWidth = 4;
+    rr(ctx, x - 10, y - 10, w + 20, h + 12, 8);
+    ctx.stroke();
+    const rows = Math.max(2, Math.round(h / 110));
+    const rh = h / rows;
+    const rng = mulberry32(seed);
+    const cols = ['#A5483E', '#3E6FA8', '#5E8C61', '#C2913A', '#9E6257', '#6E6255', '#4A6EA0', '#7E5636'];
+    for (let r = 0; r < rows; r++) {
+      const sy = y + r * rh;
+      toonFill(ctx, (c) => rr(c, x - 6, sy + rh - 12, w + 12, 12, 3), '#9B7B4E');
+      ctx.strokeStyle = 'rgba(50,34,22,0.4)';
+      ctx.lineWidth = 2;
+      rr(ctx, x - 6, sy + rh - 12, w + 12, 12, 3);
+      ctx.stroke();
+      let bx = x + 4;
+      while (bx < x + w - 26) {
+        const bw = 10 + rng() * 12;
+        const bh = rh - 26 - rng() * 14;
+        const lean = rng() > 0.82 ? (rng() - 0.5) * 0.16 : 0;
+        ctx.save();
+        ctx.translate(bx + bw / 2, sy + rh - 12);
+        ctx.rotate(lean);
+        toonFill(ctx, (c) => rr(c, -bw / 2, -bh, bw, bh, 2.5), cols[Math.floor(rng() * cols.length)]);
+        ctx.strokeStyle = 'rgba(255, 250, 234, 0.4)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-bw / 2 + 3, -bh + 8); ctx.lineTo(-bw / 2 + 3, -6);
+        ctx.stroke();
+        ctx.restore();
+        bx += bw + 3;
+      }
+      if (r === rows - 1) {
+        ctx.save();
+        ctx.translate(x + w - 16, sy + rh - 10);
+        ctx.scale(0.4, 0.4);
+        pottedPlant(ctx, 0, 0, 1, seed + r, '#5E8C61');
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function posterTaped(ctx, x, y, w, h, seed = 7, kind = 'rocket') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(24, 14, 12, 0.18)';
+    rr(ctx, x + 4, y + 5, w, h, 6);
+    ctx.fill();
+    toonFill(ctx, (c) => rr(c, x, y, w, h, 6), '#F2EBD8');
+    ctx.strokeStyle = 'rgba(70, 48, 32, 0.5)';
+    ctx.lineWidth = 3;
+    rr(ctx, x, y, w, h, 6);
+    ctx.stroke();
+    if (kind === 'rocket') {
+      // mini crayon rocket
+      ctx.save();
+      ctx.translate(x + w / 2, y + h * 0.55);
+      ctx.scale(Math.min(w, h) / 130, Math.min(w, h) / 130);
+      toonFill(ctx, (c) => { c.moveTo(-10, 42); c.quadraticCurveTo(0, 92, 10, 42); c.quadraticCurveTo(0, 58, -10, 42); c.closePath(); }, '#DD9A45');
+      toonFill(ctx, (c) => { c.moveTo(-16, 20); c.lineTo(-30, 46); c.lineTo(-14, 40); c.closePath(); }, '#A5483E');
+      toonFill(ctx, (c) => { c.moveTo(16, 20); c.lineTo(30, 46); c.lineTo(14, 40); c.closePath(); }, '#A5483E');
+      toonFill(ctx, (c) => { c.moveTo(0, -46); c.quadraticCurveTo(18, -18, 16, 34); c.lineTo(-16, 34); c.quadraticCurveTo(-18, -18, 0, -46); c.closePath(); }, '#EFE6D2');
+      ctx.strokeStyle = 'rgba(60,44,34,0.85)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      toonFill(ctx, (c) => { c.arc(0, -6, 8.5, 0, Math.PI * 2); }, '#7FA0BC');
+      ctx.restore();
+    } else if (kind === 'chart') {
+      ctx.strokeStyle = 'rgba(111, 150, 111, 0.9)';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + 14, y + h - 18);
+      ctx.quadraticCurveTo(x + w * 0.4, y + h * 0.62, x + w * 0.62, y + h * 0.5);
+      ctx.quadraticCurveTo(x + w * 0.8, y + h * 0.34, x + w - 16, y + h * 0.24);
+      ctx.stroke();
+      ctx.fillStyle = '#6FBF7A';
+      ctx.beginPath();
+      ctx.moveTo(x + w - 14, y + h * 0.22);
+      ctx.lineTo(x + w - 32, y + h * 0.26); ctx.lineTo(x + w - 22, y + h * 0.38);
+      ctx.closePath(); ctx.fill();
+    } else if (kind === 'quote') {
+      ctx.fillStyle = 'rgba(60, 44, 34, 0.8)';
+      ctx.textAlign = 'center';
+      ctx.font = `${Math.max(13, h * 0.16)}px "Anton", sans-serif`;
+      ctx.fillText('PATIENCE', x + w / 2, y + h * 0.46);
+      ctx.font = `${Math.max(10, h * 0.11)}px "Anton", sans-serif`;
+      ctx.fillText('IS THE KEY', x + w / 2, y + h * 0.64);
+    } else if (kind === 'math') {
+      ctx.fillStyle = 'rgba(60, 44, 34, 0.75)';
+      ctx.textAlign = 'center';
+      ctx.font = `${Math.max(12, h * 0.14)}px "Anton", sans-serif`;
+      ctx.fillText('10 + 5 = 15', x + w / 2, y + h * 0.45);
+      ctx.fillText('$ x SABR', x + w / 2, y + h * 0.64);
+    }
+    // tape corners
+    for (const [tx, ty, ta] of [[x + 10, y + 8, -0.5], [x + w - 10, y + 8, 0.5]]) {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(ta);
+      ctx.fillStyle = 'rgba(235, 226, 200, 0.75)';
+      ctx.fillRect(-16, -6, 32, 12);
+      ctx.strokeStyle = 'rgba(70, 48, 32, 0.25)';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(-16, -6, 32, 12);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function windowNightCity(ctx, x, y, w, h, t, opts = {}) {
+    const night = opts.night !== false;
+    toonFill(ctx, (c) => rr(c, x, y, w, h, 18), night ? '#1B2440' : '#9FC4E0');
+    const rng = mulberry32(opts.seed ?? 61);
+    for (let i = 0; i < 8; i++) {
+      const bw = 14 + rng() * 26;
+      const bh = h * (0.22 + rng() * 0.4);
+      const bx = x + 10 + rng() * (w - 34);
+      ctx.fillStyle = night ? 'rgba(14, 18, 36, 0.95)' : 'rgba(120, 140, 160, 0.8)';
+      ctx.fillRect(bx, y + h - bh, bw, bh);
+      for (let r2 = 0; r2 < 5; r2++) {
+        if (rng() > 0.4) {
+          ctx.fillStyle = night ? 'rgba(235, 200, 130, 0.9)' : 'rgba(255,255,255,0.6)';
+          ctx.fillRect(bx + 3 + rng() * Math.max(6, bw - 10), y + h - bh + 6 + rng() * Math.max(4, bh - 14), 4, 5);
+        }
+      }
+    }
+    if (night) {
+      ctx.fillStyle = 'rgba(255, 244, 210, 0.95)';
+      ctx.beginPath(); ctx.arc(x + w * 0.68, y + h * 0.26, w * 0.09, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(60, 44, 34, 0.9)';
+    ctx.lineWidth = 6;
+    rr(ctx, x, y, w, h, 18);
+    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h); ctx.stroke();
+    toonFill(ctx, (c) => rr(c, x - 14, y + h, w + 28, 12, 4), '#9B7B4E');
+    toonFill(ctx, (c) => rr(c, x - 26, y - 16, 26, h + 30, 10), opts.curtainCol ?? '#9E6257');
+    toonFill(ctx, (c) => rr(c, x + w, y - 16, 26, h + 30, 10), opts.curtainCol ?? '#9E6257');
+  }
+
+  function lightShaft(ctx, x, y, w, h, ang = 0.15, t = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(255, 226, 160, 0.20)');
+    g.addColorStop(1, 'rgba(255, 226, 160, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, 0);
+    ctx.lineTo(w / 2, 0);
+    ctx.lineTo(w / 2 + w * 0.6, h);
+    ctx.lineTo(-w / 2 + w * 0.1, h);
+    ctx.closePath();
+    ctx.fill();
+    const rng = mulberry32(777);
+    for (let i = 0; i < 16; i++) {
+      const px = (rng() - 0.5) * w + Math.sin((t || 0) * (0.6 + rng()) + i) * 10;
+      const py = (((t || 0) * 14 + rng() * h) % h);
+      ctx.fillStyle = `rgba(255, 240, 210, ${0.25 + rng() * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.4 + rng() * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function ceilingLamp(ctx, x, y, t, col = '#E3C165') {
+    ctx.strokeStyle = 'rgba(60, 44, 34, 0.7)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.quadraticCurveTo(x + Math.sin(t * 1.4) * 6, y / 2, x, y);
+    ctx.stroke();
+    lightPool(ctx, x, y + 10, 170, 'rgba(255, 210, 130,', 0.30);
+    toonFill(ctx, (c) => { c.moveTo(x - 30, y + 6); c.quadraticCurveTo(x, y - 26, x + 30, y + 6); c.quadraticCurveTo(x, y + 20, x - 30, y + 6); c.closePath(); }, col);
+    toonFill(ctx, (c) => ell(c, x, y + 10, 10, 7), '#FFF2C8');
+  }
+
+  function armchair(ctx, x, y, s = 1, col = '#8A5E50') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(24, 14, 12, 0.22)';
+    ell(ctx, 0, 2, 66, 12);
+    ctx.fill();
+    toonFill(ctx, (c) => rr(c, -58, -84, 116, 84, 16), col);
+    toonFill(ctx, (c) => rr(c, -64, -64, 128, 40, 14), adjustHex(col, -18));
+    toonFill(ctx, (c) => rr(c, -50, -104, 100, 34, 12), adjustHex(col, -8));
+    ctx.strokeStyle = 'rgba(50, 30, 26, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-40, -30); ctx.quadraticCurveTo(0, -18, 40, -30);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function papersStack(ctx, x, y, n = 3) {
+    for (let i = 0; i < n; i++) {
+      ctx.save();
+      ctx.translate(x, y - i * 7);
+      ctx.rotate((i % 2 ? 1 : -1) * 0.05 * (i + 1));
+      toonFill(ctx, (c) => rr(c, -36, -13, 72, 26, 3), '#F2EBD8');
+      ctx.strokeStyle = 'rgba(70, 48, 32, 0.35)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-26, -4); ctx.lineTo(22, -4);
+      ctx.moveTo(-26, 3); ctx.lineTo(14, 3);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function wallFrame(ctx, x, y, w, h, seed, bg = '#C9A96E') {
+    toonFill(ctx, (c) => rr(c, x, y, w, h, 8), bg);
+    ctx.strokeStyle = 'rgba(70, 48, 32, 0.55)';
+    ctx.lineWidth = 5;
+    rr(ctx, x, y, w, h, 8);
+    ctx.stroke();
+    const rng = mulberry32(seed);
+    const cols = ['#B23A34', '#3E6FA8', '#D9A13B', '#5E8C61'];
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = cols[i % 4];
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + 16 + i * (w - 30) / 4, y + h * 0.3);
+      ctx.lineTo(x + 16 + i * (w - 30) / 4, y + h * (0.3 + rng() * 0.45));
+      ctx.stroke();
+    }
+  }
+
+  function shelfBox(ctx, x, y, w, h, c) {
+    toonFill(ctx, (c2) => rr(c2, x, y, w, h, 6), c);
+    ctx.strokeStyle = 'rgba(60, 40, 26, 0.5)';
+    ctx.lineWidth = 3;
+    rr(ctx, x, y, w, h, 6);
+    ctx.stroke();
+  }
+
+  function hangingTags(ctx, x0, x1, y, seed, texts) {
+    ctx.strokeStyle = 'rgba(70, 48, 32, 0.5)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.quadraticCurveTo((x0 + x1) / 2, y + 26, x1, y);
+    ctx.stroke();
+    const rng = mulberry32(seed);
+    const cols = ['#D9A13B', '#B23A34', '#5E8C61', '#3E6FA8'];
+    texts.forEach((txt, i) => {
+      const fx = x0 + (i + 0.5) / texts.length * (x1 - x0) + (rng() - 0.5) * 20;
+      const fy = y + 10 + Math.sin((i + 0.5) / texts.length * Math.PI) * 22;
+      ctx.strokeStyle = 'rgba(70, 48, 32, 0.6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy + 16); ctx.stroke();
+      toonFill(ctx, (c) => rr(c, fx - 34, fy + 16, 68, 26, 5), cols[i % cols.length]);
+      ctx.fillStyle = 'rgba(250, 246, 234, 0.9)';
+      ctx.font = '14px "Anton", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(txt, fx, fy + 33);
+    });
+  }
+
+  function wallClock(ctx, x, y, r, t) {
+    toonFill(ctx, (c) => ell(c, x, y, r, r), '#E8DCC2');
+    ctx.strokeStyle = 'rgba(70, 48, 32, 0.6)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    const a = ((t || 0) * 30 % 360) * Math.PI / 180 - Math.PI / 2;
+    ctx.strokeStyle = '#3E322C';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62);
+    ctx.stroke();
+    ctx.fillStyle = '#3E322C';
+    ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function moonWindow(ctx, x, y, w, h, t) {
+    toonFill(ctx, (c) => rr(c, x, y, w, h, 22), '#243055');
+    ctx.fillStyle = 'rgba(255,244,210,0.9)';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.62, y + h * 0.3, 26, 0, Math.PI * 2);
+    ctx.fill();
+    const rng = mulberry32(44);
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = `rgba(255,250,224,${0.35 + rng() * 0.4})`;
+      ctx.beginPath();
+      ctx.arc(x + rng() * w, y + rng() * h, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(60, 44, 34, 0.85)';
+    ctx.lineWidth = 5;
+    rr(ctx, x, y, w, h, 22);
+    ctx.stroke();
+    toonFill(ctx, (c) => rr(c, x - 26, y - 18, 30, h + 36, 12), '#9E6257');
+    toonFill(ctx, (c) => rr(c, x + w - 4, y - 18, 30, h + 36, 12), '#9E6257');
+  }
+
+  function floorStones(ctx, seed, y0, y1, n = 12) {
+    const rng = mulberry32(seed);
+    for (let i = 0; i < n; i++) {
+      const x = rng() * W;
+      const y = y0 + rng() * (y1 - y0);
+      const r = 6 + rng() * 16;
+      ctx.fillStyle = 'rgba(58, 42, 30, 0.18)';
+      ell(ctx, x, y, r, r * 0.42);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 248, 230, 0.14)';
+      ell(ctx, x - r * 0.2, y - r * 0.14, r * 0.72, r * 0.3);
+      ctx.fill();
+    }
+  }
+
+  function bushes(ctx, y, h, seed) {
+    const rng = mulberry32(seed);
+    for (let i = 0; i < 9; i++) {
+      const bx = i * 92 - 30 + rng() * 20;
+      const bh = h * (0.7 + rng() * 0.5);
+      toonFill(ctx, (c) => {
+        c.moveTo(bx, y + h);
+        c.quadraticCurveTo(bx - 10, y + h - bh * 0.6, bx + 24, y + h - bh);
+        c.quadraticCurveTo(bx + 46, y + h - bh * 1.12, bx + 70, y + h - bh * 0.55);
+        c.quadraticCurveTo(bx + 92, y + h - bh * 0.2, bx + 92, y + h);
+        c.closePath();
+      }, '#5E7A4A', { outlineW: 3.4 });
+      for (let f = 0; f < 3; f++) {
+        ctx.fillStyle = ['#D98A8A', '#E8C765', '#B9D3E8'][f];
+        ctx.beginPath();
+        ctx.arc(bx + 18 + rng() * 56, y + h - rng() * bh * 0.6 - 8, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function fgDepthProps(ctx, seed = 9) {
+    const rng = mulberry32(seed);
+    ctx.save();
+    ctx.fillStyle = 'rgba(28, 18, 22, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(-30, H - 40, 130, 90, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(W + 30, H - 90, 120, 110, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const px = rng() * W;
+      const py = H - 40 - rng() * 140;
+      ctx.fillStyle = 'rgba(30, 20, 26, 0.4)';
+      ctx.beginPath();
+      ctx.arc(px, py, 12 + rng() * 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function ambientDust(ctx, t, seed = 13, n = 22) {
+    const rng = mulberry32(seed);
+    for (let i = 0; i < n; i++) {
+      const px = rng() * W;
+      const baseY = rng() * H;
+      const py = (baseY - (t || 0) * (6 + rng() * 10) + H * 2) % H;
+      const a = 0.10 + rng() * 0.18;
+      ctx.fillStyle = `rgba(255, 244, 214, ${a.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(px + Math.sin((t || 0) + i) * 6, py, 1.2 + rng() * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Orchestrator: seeded set dressing — art, shelves, tags, clock, plant, lamp,
+  // window+shaft, dust. Call AFTER roomShell, BEFORE characters.
+  function decorateRoom(ctx, seed, floorY, opts = {}, t = 0) {
+    const rng = mulberry32(seed * 131 + 17);
+    if (opts.window) {
+      const [wx, wy, ww, wh] = opts.window;
+      windowNightCity(ctx, wx, wy, ww, wh, t, { seed: seed + 5, night: opts.night !== false });
+      if (opts.night !== false && opts.shaft !== false) {
+        lightShaft(ctx, wx + ww / 2, wy + wh * 0.9, ww * 1.1, floorY - wy - wh + 40, (rng() - 0.5) * 0.24 + 0.14, t);
+      }
+    } else if (opts.lamp !== false) {
+      ceilingLamp(ctx, 140 + rng() * 440, 170 + rng() * 70, t);
+    }
+    const art = opts.art ?? 2;
+    for (let i = 0; i < art; i++) {
+      const kind = ['rocket', 'chart', 'quote', 'photo', 'math'][Math.floor(rng() * 5)];
+      const aw = 118 + rng() * 60;
+      const ah = 88 + rng() * 60;
+      const ax = 60 + rng() * Math.max(60, W - 120 - aw);
+      const ay = 250 + rng() * 150;
+      if (kind === 'photo') {
+        toonFill(ctx, (c) => rr(c, ax, ay, aw, ah, 8), '#B98A5A');
+        ctx.strokeStyle = 'rgba(70, 48, 32, 0.55)';
+        ctx.lineWidth = 5;
+        rr(ctx, ax, ay, aw, ah, 8);
+        ctx.stroke();
+        toonFill(ctx, (c) => { c.moveTo(ax + 14, ay + ah - 16); c.lineTo(ax + aw * 0.4, ay + 26); c.lineTo(ax + aw * 0.62, ay + ah - 22); c.lineTo(ax + aw - 12, ay + ah - 16); c.closePath(); }, '#6E8E5B');
+        toonFill(ctx, (c) => ell(c, ax + aw * 0.72, ay + ah * 0.3, 13, 13), '#E9C95C');
+      } else {
+        posterTaped(ctx, ax, ay, aw, ah, seed * 7 + i, kind);
+      }
+    }
+    if (opts.shelf !== false && rng() > 0.4) {
+      const sw = 150 + rng() * 60;
+      const sh = 190 + rng() * 70;
+      const sx = rng() > 0.5 ? W - sw - 46 : 46;
+      plushBookshelf(ctx, sx, 320 + rng() * 60, sw, sh, seed + 3);
+    } else if (opts.boxes !== false) {
+      const bx2 = rng() > 0.5 ? 46 : W - 170;
+      shelfBox(ctx, bx2, 430 + rng() * 40, 124, 24, '#63452B');
+      shelfBox(ctx, bx2 + 8, 394 + rng() * 30, 108, 22, '#7E5636');
+    }
+    if (opts.tags && rng() > 0.35) {
+      hangingTags(ctx, 80 + rng() * 90, 430 + rng() * 180, 262, seed + 9, opts.tags);
+    }
+    if (opts.clock !== false && rng() > 0.5) {
+      wallClock(ctx, 90 + rng() * (W - 180), 300 + rng() * 120, 30 + rng() * 8, t);
+    }
+    if (opts.plant !== false && rng() > 0.3) {
+      pottedPlant(ctx, 90 + rng() * (W - 180), floorY - 2, 0.85 + rng() * 0.35, seed + 21, rng() > 0.5 ? '#5E7A4A' : '#4E6E42');
+    }
+    if (opts.papers) {
+      papersStack(ctx, 150 + rng() * 400, floorY - 30, 3);
+    }
+    ambientDust(ctx, t, seed + 11, 20);
+  }
+
   window.CrayonEngine = {
     W, H,
     mulberry32, adjustHex, easeInOutCubic,
@@ -1047,5 +1615,9 @@
     drawTornCaption, drawHookTag, drawPartBadge, drawWatermark, setWatermark,
     transitionTornV, transitionBlurMix, transitionWhip, transitionPush,
     grainCanvas, crayonTexCanvas, paperWeaveCanvas, blotchCanvas,
+    lightPool, rug, roomShell, floorPlanks, pottedPlant, plushBookshelf,
+    posterTaped, windowNightCity, lightShaft, ceilingLamp, armchair,
+    papersStack, wallFrame, shelfBox, hangingTags, wallClock, moonWindow,
+    floorStones, bushes, fgDepthProps, ambientDust, decorateRoom,
   };
 })();
