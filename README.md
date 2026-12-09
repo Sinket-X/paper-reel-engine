@@ -1,4 +1,4 @@
-# 📄 Paper-Reel Engine (V11 Paper-Craft Masterpiece & Active-Word Karaoke Engine)
+# 📄 Paper-Reel Engine (V12 Organic Storybook Illustration & Active-Word Karaoke Engine)
 
 Turn **any topic** into a ~45–52s vertical (9:16) animated storytelling reel — built **100% by code** with zero npm dependencies (HTML5 Canvas + headless Chromium + FFmpeg, **video-only / zero audio**).
 
@@ -7,6 +7,14 @@ This repo is both:
 - 🔧 **A Production Rendering Pipeline** → V9 Cold-Press Watercolor Storybook Engine (`crayon/crayon-engine.js`) + Marionette Cutout Engine (`paper-engine.js`)
 
 ---
+
+## 🌟 What's New in V12 (Organic Storybook Illustration & Anti-Slop Character Engine)
+Eliminates boxy, robotic, or lifeless AI character drawings forever with illustrator-grade organic anatomy:
+- **Universal Organic Quadruped Rig (`storyQuadruped`)**: True S-curve painted silhouettes, articulated 4-leg walk/gallop/sleep-curl/chew/push/nuzzle poses, dark hooves/paws, ribbed horns, curly baby fluff, floppy pink-lined ears, fur spots, collar & ringing bell — works for goats, kids, dogs, cats, cows, deer, horses, foxes, and lions!
+- **Universal Illustrated Human Rig (`storyHuman`)**: Organic curved arms (ZERO boxy rectangles!), dappled warm gouache skin shading, procedural woven plaid `gamcha` sashes & checkered `lungi` textiles, curled handlebar mustaches, gold earrings, and standing / furious stance / cross-legged sleeping poses.
+- **Soulful Storybook Eyes (`storySoulEye`) & Gouache Texture (`storyPaintFill`)**: Large glossy espresso irises with warm amber lower-iris glow, twin crisp white catchlights, curved delicate eyelashes, and deep emotion acting (`tender`, `worried`, `happy`, `fierce`, `angry`, `gasp`, `sleep`).
+- **Macro Storytelling Props & Indian Village/Forest Backdrops**: `storyMacroProp` (`goldenBell` with sound waves & sparkles, fraying/snapping `braidedRope`, glowing `hangingLantern`, `sleepZzz`, `fireflies`, `dustPuffs`, `impactBurst`), `storyVillageBackdrop` (day with rotating sunbeams & starry moonlit night), `storyForestBackdrop`, and `drawStoryBanner` (tilted yellow banner + top-left `PART` seal).
+- **New V12 Showcase (`story-demo/`)**: Complete 9-scene *"US RAAT MAA NE DHAKKA DIYA (PART 1)"* Mother Goat, Baby Kid & Kasai emotional reel (`cd story-demo && node render.js --preview`).
 
 ## 🏆 What's New in V11 (Paper-Craft Masterpiece & Active-Word RED Karaoke)
 - **Word-by-Word Active RED Karaoke Captions (Default Everywhere)**: `drawTornCaption` (and `PaperEngine.drawTornSubtitle`) now highlight **ONLY the currently spoken word** in vivid crimson RED (`#DF1E18`) with a subtle kinetic pop as narration sweeps across the torn-white strip—never stuck on one static word! Works automatically with spoken-cadence weighting OR exact Whisper / SRT word timestamps via `{ words: [{ w, s, e }], time }`.

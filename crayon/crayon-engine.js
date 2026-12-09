@@ -6063,6 +6063,1574 @@
     }
   }
 
+
+  // ============================================================================
+  // V12: ORGANIC STORYBOOK ILLUSTRATION & LIVING ANATOMY ENGINE
+  // Eliminates boxy/robotic AI drawings forever: gouache chalk textures, soulful
+  // lashed storybook eyes, universal quadruped animal rig, organic illustrated
+  // human rig with woven plaid textiles, macro hero props & Indian village sets.
+  // ============================================================================
+
+  // Cached procedural dappled chalk/gouache brush speckle stamp
+  let _chalkCache = null;
+  function getChalkTexture() {
+    if (_chalkCache) return _chalkCache;
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const g = c.getContext("2d");
+    const rng = mulberry32(42911);
+    for (let i = 0; i < 1900; i++) {
+      const x = rng() * 256, y = rng() * 256;
+      const r = 0.8 + rng() * 3.4;
+      const light = rng() > 0.48;
+      g.fillStyle = light
+        ? `rgba(255, 250, 238, ${(0.04 + rng() * 0.09).toFixed(3)})`
+        : `rgba(42, 26, 14, ${(0.04 + rng() * 0.09).toFixed(3)})`;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    _chalkCache = c;
+    return c;
+  }
+
+  // 1. Organic Gouache / Oil-Pastel Paint Fill (ZERO harsh black wireframes or Lego boxes!)
+  function storyPaintFill(ctx, pathFn, opts = {}) {
+    const fill = opts.fill || "#F6F2E9";
+    const light = opts.lightFill || adjustHex(fill, 18);
+    const dark = opts.darkFill || adjustHex(fill, -20);
+    const chalk = opts.chalk ?? 0.55;
+    const outline = opts.outline || null;
+    const outlineW = opts.outlineW ?? 1.8;
+
+    ctx.save();
+    if (opts.shadow) {
+      ctx.shadowColor = opts.shadowColor || "rgba(22, 14, 10, 0.24)";
+      ctx.shadowBlur = opts.shadowBlur ?? 10;
+      ctx.shadowOffsetX = opts.shadowX ?? 0;
+      ctx.shadowOffsetY = opts.shadowY ?? 5;
+    }
+    ctx.beginPath();
+    pathFn(ctx);
+    const gx0 = opts.gx0 ?? -80, gy0 = opts.gy0 ?? -90, gx1 = opts.gx1 ?? 80, gy1 = opts.gy1 ?? 95;
+    const gr = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+    gr.addColorStop(0, light);
+    gr.addColorStop(0.55, fill);
+    gr.addColorStop(1, dark);
+    ctx.fillStyle = gr;
+    ctx.fill();
+    ctx.restore();
+
+    // Clipped inner mottled chalk texture + optional woven fabric pattern
+    ctx.save();
+    ctx.beginPath();
+    pathFn(ctx);
+    ctx.clip();
+
+    if (opts.pattern === "plaid" || opts.pattern === "gamcha" || opts.pattern === "lungi") {
+      const pBase = opts.patternBase || "#C6382E";
+      const pStripe = opts.patternStripe || "#F6EFE6";
+      const step = opts.patternStep || 11;
+      const rot = opts.patternRot || 0;
+      ctx.save();
+      if (rot) ctx.rotate(rot);
+      ctx.fillStyle = pBase;
+      ctx.fillRect(-300, -300, 600, 600);
+      ctx.fillStyle = "rgba(248, 240, 228, 0.55)";
+      for (let x = -280; x <= 280; x += step) ctx.fillRect(x, -280, 2.6, 560);
+      ctx.fillStyle = pStripe;
+      for (let y = -280; y <= 280; y += step) ctx.fillRect(-280, y, 560, 2.4);
+      ctx.fillStyle = "rgba(130, 24, 20, 0.24)";
+      for (let y = -280 + step * 0.5; y <= 280; y += step) ctx.fillRect(-280, y, 560, 2.0);
+      ctx.restore();
+    } else if (opts.pattern === "wood") {
+      ctx.strokeStyle = "rgba(62, 36, 16, 0.22)";
+      ctx.lineWidth = 1.6;
+      for (let i = -180; i <= 180; i += 9) {
+        ctx.beginPath();
+        ctx.moveTo(i, -220);
+        ctx.bezierCurveTo(i + 4, -70, i - 4, 70, i + 2, 220);
+        ctx.stroke();
+      }
+    }
+
+    if (chalk > 0) {
+      ctx.globalAlpha = chalk;
+      const pat = ctx.createPattern(getChalkTexture(), "repeat");
+      if (pat) {
+        ctx.fillStyle = pat;
+        ctx.fillRect(-400, -400, 800, 800);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Soft inner edge warmth/depth
+    if (opts.innerShade !== false) {
+      ctx.strokeStyle = opts.innerShadeColor || "rgba(58, 36, 20, 0.14)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (outline) {
+      ctx.save();
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = outlineW;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 2. Soulful Illustrated Storybook Eye (Expressive Pupils, Amber Glow, Twin Catchlights, Lashes!)
+  function storySoulEye(ctx, x, y, opts = {}) {
+    const r = opts.size ?? 13;
+    const s = opts.side ?? 1; // -1 left, +1 right
+    const emotion = opts.emotion || "tender";
+    const lashes = opts.lashes !== false;
+    const lookX = opts.lookX ?? 0;
+    const lookY = opts.lookY ?? 0;
+    const irisColor = opts.irisColor || "#2B1910";
+    const amberGlow = opts.amberGlow || "#8D5A30";
+    const blink = opts.blink ?? 0;
+    const browColor = opts.browColor || "#583A22";
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    const closed = emotion === "sleep" || blink > 0.72;
+    if (closed) {
+      // Peaceful downward curved sleeping/blinking eye arc
+      ctx.strokeStyle = "#2E1C12";
+      ctx.lineWidth = Math.max(2.4, r * 0.22);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.88, -r * 0.08);
+      ctx.quadraticCurveTo(0, r * 0.56, r * 0.88, -r * 0.08);
+      ctx.stroke();
+      if (lashes) {
+        ctx.lineWidth = Math.max(1.8, r * 0.15);
+        for (let i = 0; i < 2; i++) {
+          const lx = s * (r * (0.56 + i * 0.24));
+          ctx.beginPath();
+          ctx.moveTo(lx, r * 0.16);
+          ctx.lineTo(lx + s * r * 0.28, r * (0.38 - i * 0.14));
+          ctx.stroke();
+        }
+      }
+      if (opts.drawBrow !== false) {
+        ctx.strokeStyle = browColor;
+        ctx.lineWidth = Math.max(2.6, r * 0.24);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.75, -r * 0.92);
+        ctx.quadraticCurveTo(0, -r * 1.18, r * 0.75, -r * 0.92);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    const rx = r * 0.92;
+    const ry = r * (emotion === "gasp" ? 1.12 : emotion === "angry" ? 0.84 : 1.04) * (1 - blink * 0.8);
+
+    // Warm sclera
+    ctx.fillStyle = "#FFFDF9";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(62, 38, 22, 0.45)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Clipped iris + amber warmth + glossy twin catchlights
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx - 0.8, ry - 0.8, 0, 0, Math.PI * 2);
+    ctx.clip();
+
+    const ix = lookX * r * 0.26;
+    const iy = lookY * r * 0.22;
+    const ir = r * (emotion === "gasp" ? 0.72 : 0.76);
+
+    ctx.fillStyle = irisColor;
+    ctx.beginPath();
+    ctx.ellipse(ix, iy, ir * 0.92, ir, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lower warm amber iris crescent (gives soul & warmth!)
+    ctx.fillStyle = amberGlow;
+    ctx.beginPath();
+    ctx.ellipse(ix, iy + ir * 0.46, ir * 0.56, ir * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Deep center pupil
+    ctx.fillStyle = "#120A07";
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir * 0.46, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twin crisp white specular catchlights
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.arc(ix - ir * 0.32, iy - ir * 0.34, Math.max(2.2, ir * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ix + ir * 0.28, iy + ir * 0.26, Math.max(1.2, ir * 0.13), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive eyelid clipping for angry / fierce / worried
+    if (emotion === "angry" || emotion === "fierce") {
+      const slope = emotion === "angry" ? 0.48 : 0.32;
+      ctx.fillStyle = opts.lidColor || "#EFE6D8";
+      ctx.beginPath();
+      ctx.moveTo(-rx - 4, -ry - 4);
+      ctx.lineTo(rx + 4, -ry - 4);
+      ctx.lineTo(rx + 4, -ry + ry * (s > 0 ? 0.28 : 0.28 + slope * 1.4));
+      ctx.lineTo(-rx - 4, -ry + ry * (s < 0 ? 0.28 : 0.28 + slope * 1.4));
+      ctx.closePath();
+      ctx.fill();
+    } else if (emotion === "worried" || emotion === "sad") {
+      ctx.fillStyle = opts.lidColor || "#EFE6D8";
+      ctx.beginPath();
+      ctx.moveTo(-rx - 4, -ry - 4);
+      ctx.lineTo(rx + 4, -ry - 4);
+      ctx.lineTo(rx + 4, -ry + ry * (s > 0 ? 0.54 : 0.14));
+      ctx.lineTo(-rx - 4, -ry + ry * (s < 0 ? 0.54 : 0.14));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Thick dark curved upper lash line
+    ctx.strokeStyle = "#22140C";
+    ctx.lineWidth = Math.max(2.2, r * 0.22);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(0, 0, rx * 1.01, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+
+    // 3 Dainty curved outer eyelashes (signature storybook warmth!)
+    if (lashes) {
+      ctx.lineWidth = Math.max(1.8, r * 0.15);
+      const baseAng = s > 0 ? -0.42 : Math.PI + 0.42;
+      for (let i = 0; i < 3; i++) {
+        const a = baseAng + s * (-0.36 + i * 0.34);
+        const x0 = Math.cos(a) * rx * 0.96;
+        const y0 = Math.sin(a) * ry * 0.96;
+        const len = r * (0.48 - i * 0.05);
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(x0 + s * len * 0.65, y0 - len * 0.45, x0 + s * len, y0 - len * 0.65 + i * 2.2);
+        ctx.stroke();
+      }
+    }
+
+    // Expressive eyebrows
+    if (opts.drawBrow !== false) {
+      let bAng = 0;
+      let bLift = 0;
+      if (emotion === "worried" || emotion === "sad") { bAng = s * 0.28; bLift = -2; }
+      else if (emotion === "angry") { bAng = s * -0.40; bLift = 3; }
+      else if (emotion === "fierce") { bAng = s * -0.26; bLift = 1; }
+      else if (emotion === "gasp") { bAng = s * 0.12; bLift = -4; }
+      else if (emotion === "happy" || emotion === "tender") { bAng = s * -0.06; bLift = -1; }
+
+      ctx.save();
+      ctx.translate(0, -ry - r * 0.38 + bLift);
+      ctx.rotate(bAng);
+      ctx.strokeStyle = browColor;
+      ctx.lineWidth = opts.browW ?? Math.max(2.8, r * 0.28);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.72, 1);
+      ctx.quadraticCurveTo(0, -r * 0.24, r * 0.72, 1);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // 3. Universal Organic Quadruped Storybook Animal Rig (Goat, Kid, Dog, Cat, Cow, Deer, Horse, Fox, Lion)
+  function storyQuadruped(ctx, opts = {}, t = 0) {
+    const sp = opts.species || "goat";
+    const isKid = sp === "kid";
+    const x = opts.x ?? 360;
+    const y = opts.y ?? 760;
+    const scale = opts.scale ?? (isKid ? 0.68 : 1.0);
+    const dir = opts.dir ?? -1; // -1 = head on left, +1 = head on right
+    const pose = opts.pose || "stand"; // stand | walk | run | gallop | chew | sleepCurl | push | nuzzle
+    const emotion = opts.emotion || (isKid ? "happy" : "worried");
+    const lookX = opts.lookX ?? 0;
+    const lookY = opts.lookY ?? 0;
+
+    // Species defaults
+    const coat = opts.coat || (sp === "fox" ? "#D8682C" : sp === "deer" ? "#B88450" : sp === "dog" ? "#C89862" : sp === "lion" ? "#D49B44" : "#FAF6EE");
+    const farLegCol = opts.farLegColor || adjustHex(coat, -16);
+    const hoofColor = opts.hoofColor || (sp === "dog" || sp === "cat" || sp === "fox" || sp === "lion" ? adjustHex(coat, -26) : "#4C3B30");
+    const spotColor = opts.spotColor !== undefined ? opts.spotColor : (sp === "goat" ? "#C88A46" : sp === "cow" ? "#3B2D26" : null);
+    const headPatch = opts.headPatch !== undefined ? opts.headPatch : (sp === "goat" ? "#C28444" : null);
+    const hasHorns = opts.horns !== undefined ? opts.horns : (sp === "goat" || sp === "cow" || sp === "deer");
+    const hasBeard = opts.beard !== undefined ? opts.beard : (sp === "goat");
+    const hasFluff = opts.fluff !== undefined ? opts.fluff : isKid;
+    const hasBell = !!opts.bell;
+    const hasCollar = !!opts.collar || hasBell;
+    const collarColor = opts.collarColor || "#D6382E";
+    const outlineCol = opts.outline || "rgba(96, 72, 54, 0.28)";
+
+    // Organic idle breathing + natural blink
+    const breath = Math.sin(t * 2.6 + (opts.seed || 0)) * 2.2;
+    const blinkCycle = (t * 0.92 + (opts.seed || 0) * 0.7) % 3.8;
+    const blink = (pose === "sleepCurl" || emotion === "sleep") ? 1 : (blinkCycle > 3.62 ? Math.sin(((blinkCycle - 3.62) / 0.18) * Math.PI) : 0);
+
+    // Locomotion kinematics
+    const isMoving = pose === "walk" || pose === "run" || pose === "gallop";
+    const spd = pose === "walk" ? 6.5 : 13.5;
+    const ph = t * spd + (opts.seed || 0);
+    const gallopBob = isMoving ? Math.abs(Math.sin(ph)) * (pose === "walk" ? -6 : -14) : 0;
+    const gallopPitch = isMoving ? Math.sin(ph) * (pose === "walk" ? 0.04 : 0.11) : 0;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Soft elliptical ground contact shadow
+    ctx.save();
+    ctx.fillStyle = "rgba(24, 18, 16, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, (pose === "sleepCurl" ? 82 : 112) * scale, 16 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Flip horizontally if facing right (+1); keep head upright & un-mirrored for natural face reading
+    ctx.scale(scale, scale);
+
+    // SPECIAL POSE: Curled-up sleeping baby/animal (exact match for r4_04_night_sleep.jpg!)
+    if (pose === "sleepCurl") {
+      ctx.save();
+      ctx.translate(0, -16 + breath * 0.5);
+      // Curled rounded body
+      storyPaintFill(ctx, (c) => {
+        c.ellipse(-28 * -dir, -8, 66, 40, 0, 0, Math.PI * 2);
+      }, { fill: coat, lightFill: adjustHex(coat, 10), darkFill: adjustHex(coat, -14), outline: outlineCol, chalk: 0.35 });
+
+      // Tucked folded hind haunch swirl
+      ctx.strokeStyle = "rgba(88, 66, 52, 0.35)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(-46 * -dir, -2, 22, 0.3, Math.PI * 1.45);
+      ctx.stroke();
+
+      // Tiny tucked front leg
+      storyPaintFill(ctx, (c) => {
+        c.ellipse(18 * -dir, 22, 24, 10, 0.08, 0, Math.PI * 2);
+      }, { fill: adjustHex(coat, -6), outline: outlineCol, chalk: 0.3 });
+
+      // Peaceful resting head on front paws
+      ctx.save();
+      ctx.translate(42 * -dir, 6);
+      ctx.rotate(dir * -0.14);
+      drawAnimalHead(ctx, {
+        sp, isKid, coat, headPatch, hasHorns, hasBeard, hasFluff, outlineCol,
+        emotion: "sleep", blink: 1, lookX: 0, lookY: 0, dir, t, opts,
+      });
+      ctx.restore();
+
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // Standard standing / walking / galloping / chewing / pushing rig
+    ctx.save();
+    ctx.translate(0, gallopBob);
+    ctx.rotate(gallopPitch * -dir);
+
+    // Helper for 1 tapered articulated leg (hip/shoulder -> hoof/paw)
+    const drawLeg = (hx, hy, ang, len, col, isFront) => {
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(ang);
+      const topW = isKid ? 12 : 14;
+      const botW = isKid ? 7.5 : 8.5;
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(-topW * 0.5, 0);
+        c.quadraticCurveTo(-topW * 0.42, len * 0.52, -botW * 0.5, len - 10);
+        c.lineTo(botW * 0.5, len - 10);
+        c.quadraticCurveTo(topW * 0.45, len * 0.52, topW * 0.5, 0);
+        c.closePath();
+      }, { fill: col, lightFill: adjustHex(col, 8), darkFill: adjustHex(col, -12), outline: outlineCol, outlineW: 1.3, chalk: 0.25 });
+
+      // Dark split hoof or paw tip
+      ctx.fillStyle = hoofColor;
+      ctx.beginPath();
+      ctx.moveTo(-botW * 0.62, len - 11);
+      ctx.lineTo(botW * 0.62, len - 11);
+      ctx.lineTo(botW * 0.85, len + 2);
+      ctx.lineTo(-botW * 0.85, len + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const legLen = isKid ? 66 : 94;
+    const bodyY = isKid ? -94 : -130;
+    const fX = dir * 56; // front shoulder X
+    const bX = -dir * 66; // back hip X
+
+    // Compute leg swing angles
+    let flAng = 0.04 * dir, frAng = -0.05 * dir, blAng = -0.04 * dir, brAng = 0.06 * dir;
+    if (pose === "walk") {
+      flAng = Math.sin(ph) * 0.34;
+      frAng = Math.sin(ph + Math.PI) * 0.34;
+      blAng = Math.sin(ph + Math.PI * 0.85) * 0.34;
+      brAng = Math.sin(ph - Math.PI * 0.15) * 0.34;
+    } else if (pose === "run" || pose === "gallop") {
+      flAng = Math.sin(ph) * 0.64 + dir * 0.18;
+      frAng = Math.sin(ph + 0.55) * 0.58 + dir * 0.14;
+      blAng = Math.sin(ph + Math.PI) * 0.68 - dir * 0.18;
+      brAng = Math.sin(ph + Math.PI + 0.55) * 0.62 - dir * 0.14;
+    } else if (pose === "push") {
+      flAng = dir * 0.28; frAng = dir * 0.12; blAng = -dir * 0.24; brAng = -dir * 0.14;
+    }
+
+    // 1) Far legs (behind torso, subtly shaded for 3D depth)
+    drawLeg(bX + dir * 14, bodyY + 34, brAng, legLen, farLegCol, false);
+    drawLeg(fX - dir * 16, bodyY + 34, frAng, legLen, farLegCol, true);
+
+    // 2) Upturned fluffy tail
+    ctx.save();
+    ctx.translate(-dir * 92, bodyY - 8 + breath * 0.3);
+    const tailWag = Math.sin(t * (isMoving ? 14 : 4.2) + (opts.seed || 0)) * (isMoving ? 0.28 : 0.12);
+    ctx.rotate(tailWag);
+    storyPaintFill(ctx, (c) => {
+      if (sp === "dog" || sp === "fox" || sp === "cat") {
+        c.moveTo(0, 6);
+        c.bezierCurveTo(-dir * 34, -22, -dir * 48, -48, -dir * 26, -54);
+        c.bezierCurveTo(-dir * 16, -34, -dir * 12, -14, 0, -4);
+      } else {
+        // Cute short upturned goat/kid/deer tail
+        c.moveTo(0, 8);
+        c.quadraticCurveTo(-dir * 32, -8, -dir * 34, -36);
+        c.quadraticCurveTo(-dir * 12, -26, 2, -4);
+      }
+      c.closePath();
+    }, { fill: coat, outline: outlineCol, outlineW: 1.4, chalk: 0.25 });
+    ctx.restore();
+
+    // 3) Smooth Continuous Organic S-Curve Torso + Neck Base
+    storyPaintFill(ctx, (c) => {
+      const ty = bodyY + breath * 0.45;
+      // Back & rump curve
+      c.moveTo(dir * 72, ty - 26); // base of neck
+      c.bezierCurveTo(dir * 22, ty - 22, -dir * 32, ty - 34, -dir * 76, ty - 26);
+      c.bezierCurveTo(-dir * 108, ty - 16, -dir * 108, ty + 32, -dir * 76, ty + 42);
+      // Soft belly curve
+      c.bezierCurveTo(-dir * 22, ty + 52, dir * 32, ty + 48, dir * 70, ty + 38);
+      // Rounded chest curving smoothly into neck
+      c.bezierCurveTo(dir * 98, ty + 28, dir * 96, ty - 12, dir * 72, ty - 26);
+      c.closePath();
+    }, {
+      fill: coat, lightFill: adjustHex(coat, 8), darkFill: adjustHex(coat, -10),
+      outline: outlineCol, outlineW: 1.5, chalk: 0.28, shadow: true, shadowBlur: 12,
+    });
+
+    // Optional organic rump coat patch (iconic golden-brown patch on Mother Goat!)
+    if (spotColor) {
+      storyPaintFill(ctx, (c) => {
+        c.ellipse(-dir * 52, bodyY - 2 + breath * 0.4, 34, 21, -dir * 0.14, 0, Math.PI * 2);
+      }, { fill: spotColor, lightFill: adjustHex(spotColor, 14), darkFill: adjustHex(spotColor, -14), chalk: 0.42, innerShade: false });
+    }
+
+    // 4) Near legs (emerging seamlessly from front shoulder & hip with blended coat joint)
+    drawLeg(bX - dir * 8, bodyY + 30, blAng, legLen + 4, coat, false);
+    drawLeg(fX + dir * 2, bodyY + 30, flAng, legLen + 4, coat, true);
+    ctx.fillStyle = coat;
+    ctx.beginPath(); ctx.ellipse(bX - dir * 8, bodyY + 30, 15, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fX + dir * 2, bodyY + 30, 15, 11, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 5) Optional Neck Collar & Swinging Golden Bell!
+    const headBaseX = dir * (isKid ? 66 : 74);
+    const headBaseY = bodyY - (isKid ? 24 : 38) + breath * 0.6 + (pose === "chew" ? 42 : pose === "push" ? 10 : 0);
+
+    if (hasCollar) {
+      ctx.save();
+      ctx.translate(headBaseX - dir * 8, headBaseY + (isKid ? 28 : 42));
+      ctx.strokeStyle = collarColor;
+      ctx.lineWidth = isKid ? 5.5 : 6.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, -14, isKid ? 22 : 27, 0.25, Math.PI - 0.25);
+      ctx.stroke();
+
+      if (hasBell) {
+        const bellSwing = Math.sin(t * (isMoving ? 18 : 5.5)) * (isMoving ? 0.48 : 0.16);
+        ctx.save();
+        ctx.translate(dir * 6, 12);
+        ctx.rotate(bellSwing);
+        // Tiny shiny golden bell
+        ctx.fillStyle = "#F4C224";
+        ctx.strokeStyle = "#8C5A12";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-10, 12);
+        ctx.quadraticCurveTo(-9, -4, 0, -6);
+        ctx.quadraticCurveTo(9, -4, 10, 12);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#B87A14";
+        ctx.beginPath(); ctx.arc(0, 13, 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Subtle animated sound waves when running!
+        if (isMoving || opts.bellRing) {
+          const waveP = (t * 3.5) % 1;
+          ctx.strokeStyle = `rgba(248, 220, 96, ${(0.95 - waveP * 0.7).toFixed(2)})`;
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = "round";
+          for (const rad of [22 + waveP * 14, 34 + waveP * 14]) {
+            ctx.beginPath();
+            ctx.arc(dir * 6, 16, rad, -0.55, 0.55);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // 6) Expressive Independent Head (tilts, nods, chews, gazes at viewer!)
+    ctx.save();
+    ctx.translate(headBaseX, headBaseY);
+    let headTilt = Math.sin(t * 1.9 + (opts.seed || 0)) * 0.04;
+    if (pose === "chew") headTilt = dir * -0.22 + Math.sin(t * 12) * 0.09;
+    else if (pose === "push") headTilt = dir * -0.18;
+    else if (pose === "nuzzle") headTilt = dir * 0.12;
+    else if (emotion === "worried" || emotion === "sad") headTilt += dir * -0.06;
+    ctx.rotate(headTilt);
+
+    drawAnimalHead(ctx, {
+      sp, isKid, coat, headPatch, hasHorns, hasBeard, hasFluff, outlineCol,
+      emotion, blink, lookX, lookY, dir, t, opts,
+    });
+    ctx.restore();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Internal helper: Organic Sculpted Animal Head with Soulful Eyes, Ears, Horns, Beard, Snout
+  function drawAnimalHead(ctx, p) {
+    const { sp, isKid, coat, headPatch, hasHorns, hasBeard, hasFluff, outlineCol, emotion, blink, lookX, lookY, dir, t, opts } = p;
+    const hw = isKid ? 38 : 42;
+    const hh = isKid ? 38 : 54;
+
+    // Floppy or pointed ears BEHIND head
+    const earTwitch = Math.sin(t * 3.1 + (opts.seed || 0)) * 0.06;
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * (hw * 0.72), -hh * 0.36);
+      ctx.rotate(s * (isKid ? 0.12 : 0.24) + s * earTwitch);
+      const eLen = isKid ? 36 : 48;
+      const eH = isKid ? 15 : 19;
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(0, -eH * 0.45);
+        c.quadraticCurveTo(s * eLen * 0.65, -eH * 0.85, s * eLen, eH * 0.15);
+        c.quadraticCurveTo(s * eLen * 0.55, eH * 0.95, 0, eH * 0.45);
+        c.closePath();
+      }, { fill: s > 0 && headPatch ? adjustHex(headPatch, 18) : coat, outline: outlineCol, outlineW: 1.4, chalk: 0.25 });
+      // Soft rosy inner ear
+      ctx.fillStyle = "rgba(240, 178, 176, 0.72)";
+      ctx.beginPath();
+      ctx.moveTo(s * 6, -eH * 0.16);
+      ctx.quadraticCurveTo(s * eLen * 0.58, -eH * 0.42, s * eLen * 0.82, eH * 0.1);
+      ctx.quadraticCurveTo(s * eLen * 0.5, eH * 0.54, s * 6, eH * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Twin curved ringed horns (for goat / cow / deer)
+    if (hasHorns) {
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.translate(s * 14, -hh * 0.78);
+        storyPaintFill(ctx, (c) => {
+          c.moveTo(-s * 7, 10);
+          c.bezierCurveTo(-s * 4, -16, s * 12, -38, s * 32, -46);
+          c.quadraticCurveTo(s * 36, -42, s * 30, -34);
+          c.bezierCurveTo(s * 18, -24, s * 10, -8, s * 9, 10);
+          c.closePath();
+        }, { fill: "#E8CB8E", lightFill: "#FAF0C8", darkFill: "#C49E5A", outline: "rgba(116, 84, 44, 0.45)", outlineW: 1.5, chalk: 0.35 });
+        // Horn ridges
+        ctx.strokeStyle = "rgba(130, 94, 48, 0.42)";
+        ctx.lineWidth = 1.6;
+        for (let r = 0; r < 3; r++) {
+          const ry = -6 - r * 9;
+          ctx.beginPath();
+          ctx.moveTo(s * (4 + r * 4), ry);
+          ctx.lineTo(s * (14 + r * 5), ry - 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Cute cream chin goatee beard (behind lower jaw!)
+    if (hasBeard) {
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(-14, hh * 0.72);
+        c.quadraticCurveTo(-8, hh * 1.24, 0, hh * 1.38);
+        c.quadraticCurveTo(10, hh * 1.24, 14, hh * 0.72);
+        c.closePath();
+      }, { fill: "#EFE4C8", lightFill: "#F8F0DA", darkFill: "#D8C8A2", outline: outlineCol, outlineW: 1.2, chalk: 0.3 });
+    }
+
+    // Main sculpted organic head (longer oval for adult goat, rounder cute heart-oval for baby kid!)
+    storyPaintFill(ctx, (c) => {
+      if (isKid) {
+        c.moveTo(0, -hh);
+        c.bezierCurveTo(hw * 1.15, -hh, hw * 1.18, hh * 0.42, hw * 0.72, hh * 0.86);
+        c.quadraticCurveTo(0, hh * 1.14, -hw * 0.72, hh * 0.86);
+        c.bezierCurveTo(-hw * 1.18, hh * 0.42, -hw * 1.15, -hh, 0, -hh);
+      } else {
+        c.moveTo(0, -hh * 0.96);
+        c.bezierCurveTo(hw * 1.12, -hh * 0.94, hw * 1.16, -hh * 0.08, hw * 0.82, hh * 0.46);
+        c.bezierCurveTo(hw * 0.62, hh * 0.96, -hw * 0.62, hh * 0.96, -hw * 0.82, hh * 0.46);
+        c.bezierCurveTo(-hw * 1.16, -hh * 0.08, -hw * 1.12, -hh * 0.94, 0, -hh * 0.96);
+      }
+      c.closePath();
+    }, { fill: coat, lightFill: "#FFFFFF", darkFill: adjustHex(coat, -12), outline: outlineCol, outlineW: 1.6, chalk: 0.25 });
+
+    // Clipped warm forehead fur patch over one side (iconic Mother Goat charm!)
+    if (headPatch) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 1.04, hh * 0.98, 0, 0, Math.PI * 2);
+      ctx.clip();
+      storyPaintFill(ctx, (c) => {
+        c.ellipse(hw * 0.48, -hh * 0.44, hw * 0.68, hh * 0.56, 0.25, 0, Math.PI * 2);
+      }, { fill: headPatch, lightFill: adjustHex(headPatch, 14), darkFill: adjustHex(headPatch, -14), chalk: 0.42, innerShade: false });
+      ctx.restore();
+    }
+
+    // Adorable curly 3-tuft head fluff for baby kid!
+    if (hasFluff) {
+      storyPaintFill(ctx, (c) => {
+        c.arc(-10, -hh * 0.92, 11, 0, Math.PI * 2);
+        c.arc(2, -hh * 1.02, 13, 0, Math.PI * 2);
+        c.arc(14, -hh * 0.88, 10, 0, Math.PI * 2);
+      }, { fill: coat, lightFill: "#FFFFFF", darkFill: adjustHex(coat, -8), outline: outlineCol, outlineW: 1.2, chalk: 0.2 });
+    }
+
+    // Rosy pink blush cheeks for baby kid or tender moments
+    if (isKid || emotion === "tender" || emotion === "happy") {
+      ctx.fillStyle = "rgba(244, 152, 158, 0.42)";
+      ctx.beginPath(); ctx.ellipse(-hw * 0.64, hh * 0.24, 9, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(hw * 0.64, hh * 0.24, 9, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // HUGE SOULFUL STORYBOOK EYES!
+    const eyeY = isKid ? -hh * 0.14 : -hh * 0.20;
+    const eyeSep = isKid ? 17 : 18.5;
+    const eyeSize = isKid ? 13.5 : 14;
+    for (const s of [-1, 1]) {
+      storySoulEye(ctx, s * eyeSep, eyeY, {
+        size: eyeSize,
+        side: s,
+        emotion,
+        lashes: opts.lashes !== false,
+        lookX,
+        lookY,
+        blink,
+        lidColor: coat,
+        browColor: headPatch ? "#78502C" : "#6E5846",
+        drawBrow: !isKid || emotion === "worried" || emotion === "gasp",
+      });
+    }
+
+    // Soft pink muzzle & twin cute nostrils
+    const muzzleY = isKid ? hh * 0.44 : hh * 0.40;
+    if (isKid) {
+      ctx.fillStyle = "rgba(246, 206, 204, 0.72)";
+      ctx.beginPath(); ctx.ellipse(0, muzzleY + 4, 18, 13, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "#543B32";
+    ctx.beginPath(); ctx.ellipse(-6.5, muzzleY, 2.3, 3.2, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6.5, muzzleY, 2.3, 3.2, 0.35, 0, Math.PI * 2); ctx.fill();
+
+    // Expressive mouth (worried frown, happy open grin, tender smile, wide O gasp, fierce line, chewing)
+    const mouthY = muzzleY + (isKid ? 13 : 16);
+    ctx.strokeStyle = "#483024";
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    if (emotion === "happy") {
+      ctx.fillStyle = "#4A1C1A";
+      ctx.beginPath();
+      ctx.arc(0, mouthY - 2, isKid ? 9.5 : 8.5, 0.08, Math.PI - 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#E87A82";
+      ctx.beginPath();
+      ctx.ellipse(0, mouthY + 3.5, 5.2, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (emotion === "gasp" || emotion === "shock") {
+      ctx.fillStyle = "#4A1C1A";
+      ctx.beginPath();
+      ctx.ellipse(0, mouthY, 7.5, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (emotion === "tender" || emotion === "sleep") {
+      ctx.beginPath();
+      ctx.moveTo(-8, mouthY - 2);
+      ctx.quadraticCurveTo(0, mouthY + 5, 8, mouthY - 2);
+      ctx.stroke();
+    } else if (emotion === "worried" || emotion === "sad") {
+      ctx.beginPath();
+      ctx.moveTo(-7, mouthY + 3);
+      ctx.quadraticCurveTo(0, mouthY - 4, 7, mouthY + 3);
+      ctx.stroke();
+    } else if (emotion === "chew") {
+      const ch = Math.abs(Math.sin(t * 14)) * 5;
+      ctx.fillStyle = "#4A1C1A";
+      ctx.beginPath();
+      ctx.ellipse(0, mouthY, 10, 4 + ch, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFFDF8";
+      ctx.fillRect(-6, mouthY - 4 - ch * 0.3, 12, 3.5);
+    } else {
+      // Fierce / determined steady mouth
+      ctx.beginPath();
+      ctx.moveTo(-8, mouthY + 1);
+      ctx.lineTo(8, mouthY + 1);
+      ctx.stroke();
+    }
+  }
+
+  // 4. Universal Organic Illustrated Human Rig (Indian Villager / Butcher / Mother / Elder / Hero)
+  function storyHuman(ctx, opts = {}, t = 0) {
+    const x = opts.x ?? 260;
+    const y = opts.y ?? 760;
+    const scale = opts.scale ?? 1.0;
+    const pose = opts.pose || "stand"; // stand | angryStance | sleepCrossLegged | walk
+    const emotion = opts.emotion || (pose === "sleepCrossLegged" ? "sleep" : pose === "angryStance" ? "angry" : "stern");
+    const skin = opts.skin || "#8A5B36";
+    const tunicColor = opts.tunicColor || "#C8C4BE";
+    const sashColor = opts.sashColor || "#D04432";
+    const lungiColor = opts.lungiColor || "#B4302C";
+    const mustache = opts.mustache !== false;
+    const earrings = opts.earrings !== false;
+    const headband = opts.headband !== false;
+    const breath = Math.sin(t * (pose === "sleepCrossLegged" ? 1.8 : 2.8)) * (pose === "sleepCrossLegged" ? 3.2 : 2.0);
+    const blinkCycle = (t * 0.85 + (opts.seed || 2)) % 4.1;
+    const blink = emotion === "sleep" ? 1 : (blinkCycle > 3.92 ? Math.sin(((blinkCycle - 3.92) / 0.18) * Math.PI) : 0);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Ground contact shadow
+    ctx.fillStyle = "rgba(22, 14, 12, 0.30)";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, (pose === "sleepCrossLegged" ? 112 : pose === "angryStance" ? 105 : 78) * scale, 16 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.scale(scale, scale);
+
+    // === LOWER BODY: Cross-Legged Sleeping Lungi OR Standing/Angry Checkered Lungi + Feet ===
+    let torsoBaseY = -128;
+    let torsoTilt = 0;
+
+    if (pose === "sleepCrossLegged") {
+      torsoBaseY = -58;
+      torsoTilt = 0.08 + Math.sin(t * 1.8) * 0.025;
+      // Wide folded cross-legged checkered lungi cushion
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(-104, -2);
+        c.bezierCurveTo(-116, -34, -68, -66, 0, -68);
+        c.bezierCurveTo(68, -66, 116, -34, 104, -2);
+        c.quadraticCurveTo(0, 14, -104, -2);
+        c.closePath();
+      }, {
+        fill: lungiColor, pattern: "lungi", patternBase: lungiColor, patternStripe: "#F2E6DA",
+        patternStep: 10, chalk: 0.35, outline: "rgba(74, 22, 18, 0.45)", outlineW: 1.6,
+      });
+      // Tucked brown bare feet peeking out
+      for (const s of [-1, 1]) {
+        storyPaintFill(ctx, (c) => {
+          c.ellipse(s * 74, 0, 26, 11, s * 0.14, 0, Math.PI * 2);
+        }, { fill: adjustHex(skin, -12), chalk: 0.45 });
+      }
+    } else {
+      const stance = pose === "angryStance" ? 44 : 18;
+      const walkSw = pose === "walk" ? Math.sin(t * 7.5) * 14 : 0;
+      // Ankles & brown sandals/feet
+      for (const s of [-1, 1]) {
+        const fx = s * (stance + 18) + s * walkSw;
+        storyPaintFill(ctx, (c) => {
+          c.moveTo(s * (stance * 0.65) - 14, -64);
+          c.lineTo(fx - 13, -12);
+          c.lineTo(fx + 13, -12);
+          c.lineTo(s * (stance * 0.65) + 14, -64);
+          c.closePath();
+        }, { fill: adjustHex(skin, -8), chalk: 0.5 });
+        // Sandals/feet
+        storyPaintFill(ctx, (c) => {
+          c.ellipse(fx + s * 8, -4, 28, 11, 0, 0, Math.PI * 2);
+        }, { fill: "#5E3418", lightFill: "#7A4824", darkFill: "#3E200C", chalk: 0.4 });
+      }
+
+      // Checkered Lungi / Dhoti pants (organic draped silhouette)
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(-58, -142);
+        c.lineTo(58, -142);
+        c.bezierCurveTo(68, -108, stance + 44, -68, stance + 40, -48);
+        c.lineTo(stance - 8, -48);
+        c.quadraticCurveTo(0, -84, -(stance - 8), -48);
+        c.lineTo(-(stance + 40), -48);
+        c.bezierCurveTo(-(stance + 44), -68, -68, -108, -58, -142);
+        c.closePath();
+      }, {
+        fill: lungiColor, pattern: "lungi", patternBase: lungiColor, patternStripe: "#F2E6DA",
+        patternStep: 10, chalk: 0.35, outline: "rgba(74, 22, 18, 0.42)", outlineW: 1.5,
+      });
+    }
+
+    // === UPPER BODY: Organic Draped Kurta + Diagonal Checkered Gamcha + Curved Muscular Arms ===
+    ctx.save();
+    ctx.translate(0, torsoBaseY + breath);
+    ctx.rotate(torsoTilt);
+
+    // Draped Kurta / Vest torso
+    storyPaintFill(ctx, (c) => {
+      c.moveTo(-48, -142);
+      c.quadraticCurveTo(0, -148, 48, -142);
+      c.bezierCurveTo(64, -104, 68, -42, 66, -2);
+      c.quadraticCurveTo(0, 6, -66, -2);
+      c.bezierCurveTo(-68, -42, -64, -104, -48, -142);
+      c.closePath();
+    }, { fill: tunicColor, lightFill: adjustHex(tunicColor, 14), darkFill: adjustHex(tunicColor, -14), chalk: 0.42, outline: "rgba(86, 80, 74, 0.38)", outlineW: 1.5 });
+
+    // Diagonal Red-and-White Checkered Gamcha Sash draped across chest!
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-46, -142);
+    ctx.quadraticCurveTo(0, -148, 48, -142);
+    ctx.bezierCurveTo(64, -104, 68, -42, 66, -2);
+    ctx.quadraticCurveTo(0, 6, -66, -2);
+    ctx.bezierCurveTo(-68, -42, -64, -104, -46, -142);
+    ctx.closePath();
+    ctx.clip();
+
+    // Sash goes top-left -> bottom-right (or reversed if specified)
+    const sDir = opts.sashFlip ? -1 : 1;
+    storyPaintFill(ctx, (c) => {
+      c.moveTo(sDir * -34, -148);
+      c.lineTo(sDir * -4, -148);
+      c.lineTo(sDir * 56, 2);
+      c.lineTo(sDir * 24, 2);
+      c.closePath();
+    }, {
+      fill: sashColor, pattern: "gamcha", patternBase: sashColor, patternStripe: "#F6EFE6",
+      patternStep: 9, patternRot: sDir * -0.45, chalk: 0.25, outline: "rgba(130, 32, 24, 0.45)", outlineW: 1.3,
+    });
+
+    // Crimson waistband trim
+    ctx.fillStyle = "#B4302C";
+    ctx.fillRect(-70, -24, 140, 12);
+    ctx.restore();
+
+    // Curved muscular arms (smooth organic rounded arcs — ZERO Lego rectangles!)
+    for (const s of [-1, 1]) {
+      ctx.save();
+      const shX = s * 52, shY = -128;
+      storyPaintFill(ctx, (c) => {
+        if (pose === "sleepCrossLegged") {
+          c.moveTo(shX, shY);
+          c.bezierCurveTo(s * 104, shY + 12, s * 116, shY + 86, s * 82, shY + 114);
+          c.bezierCurveTo(s * 60, shY + 118, s * 56, shY + 96, s * 72, shY + 82);
+          c.bezierCurveTo(s * 76, shY + 52, s * 64, shY + 28, shX - s * 14, shY + 34);
+        } else if (pose === "angryStance") {
+          c.moveTo(shX, shY);
+          c.bezierCurveTo(s * 102, shY + 14, s * 106, shY + 84, s * 68, shY + 110);
+          c.bezierCurveTo(s * 48, shY + 112, s * 46, shY + 88, s * 60, shY + 78);
+          c.bezierCurveTo(s * 66, shY + 54, s * 58, shY + 34, shX - s * 14, shY + 34);
+        } else {
+          c.moveTo(shX, shY);
+          c.bezierCurveTo(s * 96, shY + 16, s * 98, shY + 96, s * 72, shY + 118);
+          c.bezierCurveTo(s * 50, shY + 122, s * 46, shY + 98, s * 56, shY + 80);
+          c.bezierCurveTo(s * 60, shY + 54, s * 54, shY + 32, shX - s * 14, shY + 34);
+        }
+        c.closePath();
+      }, { fill: skin, lightFill: adjustHex(skin, 18), darkFill: adjustHex(skin, -20), chalk: 0.68, outline: "rgba(54, 30, 14, 0.35)", outlineW: 1.5 });
+      ctx.restore();
+    }
+
+    // === HEAD: Expressive Indian Villager / Butcher Face ===
+    ctx.save();
+    ctx.translate(0, -196);
+    if (pose === "sleepCrossLegged") ctx.rotate(0.24 + Math.sin(t * 1.8) * 0.04);
+
+    // Ears + gold hoop earrings!
+    for (const s of [-1, 1]) {
+      storyPaintFill(ctx, (c) => {
+        c.ellipse(s * 54, -4, 12, 16, s * 0.1, 0, Math.PI * 2);
+      }, { fill: adjustHex(skin, -8), chalk: 0.55 });
+      if (earrings) {
+        ctx.fillStyle = "#F6C828";
+        ctx.strokeStyle = "#9C6E0E";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(s * 54, 11, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+
+    // Organic rounded head
+    storyPaintFill(ctx, (c) => {
+      c.moveTo(0, -54);
+      c.bezierCurveTo(56, -54, 58, -4, 50, 26);
+      c.bezierCurveTo(38, 54, -38, 54, -50, 26);
+      c.bezierCurveTo(-58, -4, -56, -54, 0, -54);
+      c.closePath();
+    }, { fill: skin, lightFill: adjustHex(skin, 20), darkFill: adjustHex(skin, -22), chalk: 0.65, outline: "rgba(52, 28, 12, 0.38)", outlineW: 1.5 });
+
+    // Hair cap + crisp white village cloth headband
+    storyPaintFill(ctx, (c) => {
+      c.moveTo(-52, -24);
+      c.bezierCurveTo(-54, -62, 54, -62, 52, -24);
+      c.quadraticCurveTo(0, -40, -52, -24);
+      c.closePath();
+    }, { fill: "#2E221E", lightFill: "#463630", darkFill: "#1A1210", chalk: 0.35 });
+
+    if (headband) {
+      ctx.strokeStyle = "#F2ECE4";
+      ctx.lineWidth = 5.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-50, -24);
+      ctx.quadraticCurveTo(0, -42, 50, -24);
+      ctx.stroke();
+    }
+
+    // Soulful Eyes (sleeping / stern / furious angry glare!)
+    for (const s of [-1, 1]) {
+      storySoulEye(ctx, s * 22, -6, {
+        size: 10.5,
+        side: s,
+        emotion: emotion === "stern" ? "fierce" : emotion,
+        lashes: false,
+        blink,
+        lidColor: skin,
+        browColor: "#1E1410",
+        browW: 4.6,
+      });
+    }
+
+    // Sculpted nose
+    ctx.strokeStyle = "rgba(44, 22, 10, 0.55)";
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.quadraticCurveTo(5, 8, -3, 12);
+    ctx.stroke();
+
+    // Thick Curled Handlebar Mustache!
+    if (mustache) {
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(0, 11);
+        c.bezierCurveTo(-18, 7, -38, 14, -50, 24);
+        c.bezierCurveTo(-58, 28, -64, 22, -60, 14);
+        c.bezierCurveTo(-68, 24, -60, 38, -44, 35);
+        c.bezierCurveTo(-26, 32, -12, 26, 0, 24);
+        c.bezierCurveTo(12, 26, 26, 32, 44, 35);
+        c.bezierCurveTo(60, 38, 68, 24, 60, 14);
+        c.bezierCurveTo(64, 22, 58, 28, 50, 24);
+        c.bezierCurveTo(38, 14, 18, 7, 0, 11);
+        c.closePath();
+      }, { fill: "#281C18", lightFill: "#3E2E28", darkFill: "#140D0B", chalk: 0.25 });
+    }
+
+    // Mouth beneath mustache (angry teeth/shout or relaxed frown)
+    if (emotion === "angry") {
+      ctx.fillStyle = "#5A1816";
+      ctx.beginPath(); ctx.ellipse(0, 33, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#F6EFE8";
+      ctx.fillRect(-10, 29, 20, 4);
+    } else if (emotion === "sleep") {
+      ctx.fillStyle = "#5A2420";
+      ctx.beginPath(); ctx.ellipse(0, 32, 6, 4 + Math.sin(t * 1.8) * 1.6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore(); // end head
+    ctx.restore(); // end upper body
+    ctx.restore(); // end human
+  }
+
+  // 5. Macro Storytelling Props (Giant Golden Bell, Fraying Braided Rope, Lantern, Zzz, Fireflies, Dust)
+  function storyMacroProp(ctx, type, opts = {}, t = 0) {
+    ctx.save();
+    if (type === "goldenBell") {
+      const x = opts.x ?? 360, y = opts.y ?? 420;
+      const scale = opts.scale ?? 1.0;
+      const ring = opts.ring !== false;
+      const swing = ring ? Math.sin(t * 10.5) * 0.22 : Math.sin(t * 2.2) * 0.05;
+
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      // Animated golden sound-wave arcs (( 🔔 ))
+      if (ring) {
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 2; i++) {
+            const p = ((t * 1.9 + i * 0.45) % 1);
+            const alpha = Math.sin(p * Math.PI) * 0.85;
+            const rad = 74 + i * 32 + p * 24;
+            ctx.strokeStyle = `rgba(248, 224, 92, ${alpha.toFixed(2)})`;
+            ctx.lineWidth = 7.5;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.arc(0, 26, rad, s > 0 ? -0.58 : Math.PI - 0.58, s > 0 ? 0.58 : Math.PI + 0.58);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Red cord loop on top
+      ctx.strokeStyle = "#E44A34";
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.ellipse(0, -64, 46, 54, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#9C2618";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, -64, 51, 59, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swinging bell body
+      ctx.save();
+      ctx.translate(0, -10);
+      ctx.rotate(swing);
+
+      // Red ribbon tie knot
+      ctx.fillStyle = "#E44A34";
+      ctx.beginPath(); ctx.ellipse(0, -2, 16, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#E44A34"; ctx.lineWidth = 8; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-8, 2); ctx.quadraticCurveTo(-30, 18, -36, 36); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(8, 2); ctx.quadraticCurveTo(30, 18, 36, 36); ctx.stroke();
+
+      // Swinging clapper beneath bell
+      ctx.fillStyle = "#D48418";
+      ctx.strokeStyle = "#74420A";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(Math.sin(t * 10.5) * 8, 92, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Glossy golden bell dome
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(0, 0);
+        c.bezierCurveTo(-48, 4, -52, 56, -72, 82);
+        c.quadraticCurveTo(0, 96, 72, 82);
+        c.bezierCurveTo(52, 56, 48, 4, 0, 0);
+        c.closePath();
+      }, { fill: "#F8CF24", lightFill: "#FFF078", darkFill: "#D89A12", outline: "#7E4C0E", outlineW: 4, chalk: 0.16 });
+
+      // Crisp curved white specular gleam
+      ctx.strokeStyle = "rgba(255, 255, 244, 0.88)";
+      ctx.lineWidth = 9;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-22, 18);
+      ctx.quadraticCurveTo(-36, 44, -46, 66);
+      ctx.stroke();
+
+      // Bell rim accent
+      ctx.strokeStyle = "#C67E12";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-64, 76);
+      ctx.quadraticCurveTo(0, 88, 64, 76);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Twinkling 4-point white sparkle stars
+      if (ring) {
+        for (const [sx, sy, ph] of [[-78, 84, 0], [82, 46, 1.4], [-56, -82, 2.7]]) {
+          const sp = 0.5 + 0.5 * Math.sin(t * 6 + ph);
+          const sr = 12 * sp;
+          ctx.fillStyle = "rgba(255, 250, 210, 0.92)";
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - sr); ctx.quadraticCurveTo(sx, sy, sx + sr, sy);
+          ctx.quadraticCurveTo(sx, sy, sx, sy + sr); ctx.quadraticCurveTo(sx, sy, sx - sr, sy);
+          ctx.quadraticCurveTo(sx, sy, sx, sy - sr); ctx.fill();
+        }
+      }
+    } else if (type === "braidedRope") {
+      const x1 = opts.x1 ?? 180, y1 = opts.y1 ?? 720;
+      const x2 = opts.x2 ?? 540, y2 = opts.y2 ?? 780;
+      const fray = opts.fray ?? 0; // 0..1 chewing fray progress
+      const snapped = !!opts.snapped;
+      const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5 + (opts.sag ?? 18);
+
+      const drawStrand = (ax, ay, bx, by) => {
+        const dx = bx - ax, dy = by - ay;
+        const dist = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.strokeStyle = "#6E4416";
+        ctx.lineWidth = 15;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dist, 0); ctx.stroke();
+        ctx.strokeStyle = "#D49B3E";
+        ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dist, 0); ctx.stroke();
+        // Diagonal jute twist marks
+        ctx.strokeStyle = "#7E4E18";
+        ctx.lineWidth = 2.6;
+        for (let px = 10; px < dist - 8; px += 14) {
+          ctx.beginPath(); ctx.moveTo(px - 4, -5); ctx.lineTo(px + 4, 5); ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      if (snapped) {
+        drawStrand(x1, y1, mx - 26, my - 10);
+        drawStrand(mx + 26, my + 8, x2, y2);
+      } else {
+        drawStrand(x1, y1, mx, my);
+        drawStrand(mx, my, x2, y2);
+      }
+
+      // Splintering frayed rope fibers where chewed!
+      if (fray > 0.05 || snapped) {
+        const rng = mulberry32(8821);
+        const count = Math.round(10 + fray * 18);
+        ctx.strokeStyle = "#E6B85C";
+        ctx.lineWidth = 2.2;
+        for (let i = 0; i < count; i++) {
+          const a = rng() * Math.PI * 2;
+          const len = 18 + rng() * 34 * Math.max(0.4, fray);
+          const ox = (snapped ? (i % 2 === 0 ? -24 : 24) : 0);
+          ctx.beginPath();
+          ctx.moveTo(mx + ox, my);
+          ctx.lineTo(mx + ox + Math.cos(a) * len, my + Math.sin(a) * len);
+          ctx.stroke();
+        }
+      }
+      // Wooden knot end peg at x2, y2
+      ctx.fillStyle = "#8C541C";
+      ctx.strokeStyle = "#4A2A0C";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x2, y2, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (type === "hangingLantern") {
+      const x = opts.x ?? 310, y = opts.y ?? 580;
+      const h = opts.height ?? 270;
+      // Rustic wooden post + arm
+      storyPaintFill(ctx, (c) => rr(c, x - 12, y - 30, 24, h, 4), {
+        fill: "#7A5D46", lightFill: "#947458", darkFill: "#563E2C", pattern: "wood", chalk: 0.45,
+      });
+      ctx.fillStyle = "#7A5D46";
+      ctx.fillRect(x - 64, y - 22, 68, 12);
+      // Yellow cord wraps on pole
+      ctx.strokeStyle = "#E2C872"; ctx.lineWidth = 3.5;
+      for (const wy of [y + 38, y + 48]) {
+        ctx.beginPath(); ctx.moveTo(x - 13, wy); ctx.lineTo(x + 13, wy); ctx.stroke();
+      }
+      // Warm volumetric glow halo
+      const lx = x - 52, ly = y + 26;
+      const flicker = 0.92 + Math.sin(t * 7.2) * 0.08;
+      const lg = ctx.createRadialGradient(lx, ly, 8, lx, ly, 140 * flicker);
+      lg.addColorStop(0, "rgba(255, 236, 134, 0.82)");
+      lg.addColorStop(0.35, "rgba(255, 198, 76, 0.34)");
+      lg.addColorStop(1, "rgba(255, 178, 56, 0)");
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(lx, ly, 140 * flicker, 0, Math.PI * 2); ctx.fill();
+      // Hanging lantern glass
+      ctx.strokeStyle = "#4A3422"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(lx, y - 10); ctx.lineTo(lx, ly - 22); ctx.stroke();
+      ctx.fillStyle = "#FFE670";
+      ctx.strokeStyle = "#9C6616";
+      ctx.lineWidth = 2.4;
+      rr(ctx, lx - 16, ly - 18, 32, 38, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#FFF8C8";
+      ctx.beginPath(); ctx.ellipse(lx, ly, 8, 12, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (type === "sleepZzz") {
+      const x = opts.x ?? 260, y = opts.y ?? 500;
+      ctx.font = `700 32px "Patrick Hand", sans-serif`;
+      ctx.textAlign = "center";
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.55 + i * 0.33) % 1;
+        const alpha = Math.sin(p * Math.PI) * 0.78;
+        const sz = 18 + p * 22;
+        ctx.font = `700 ${Math.round(sz)}px "Anton", sans-serif`;
+        ctx.fillStyle = `rgba(232, 236, 255, ${alpha.toFixed(2)})`;
+        ctx.fillText("Z", x + p * 34 + Math.sin(p * 5) * 6, y - p * 115);
+      }
+    } else if (type === "fireflies") {
+      const count = opts.count ?? 14;
+      const rng = mulberry32(opts.seed ?? 914);
+      for (let i = 0; i < count; i++) {
+        const bx = rng() * W, by = (opts.yMin ?? 580) + rng() * (opts.ySpan ?? 290);
+        const fx = bx + Math.sin(t * (0.9 + rng()) + i) * 32;
+        const fy = by + Math.cos(t * (0.8 + rng()) + i * 1.3) * 18;
+        const glow = 0.55 + 0.42 * Math.sin(t * 3.8 + i * 2.1);
+        const fr = Math.max(4, 18 * glow);
+        const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, fr);
+        fg.addColorStop(0, "rgba(255, 240, 148, 0.95)");
+        fg.addColorStop(0.45, "rgba(255, 198, 66, 0.38)");
+        fg.addColorStop(1, "rgba(255, 180, 40, 0)");
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (type === "dustPuffs") {
+      const x = opts.x ?? 360, y = opts.y ?? 800, dir = opts.dir ?? 1;
+      for (let i = 0; i < 4; i++) {
+        const p = (t * 2.6 + i * 0.25) % 1;
+        const px = x - dir * (18 + p * 74);
+        const py = y - p * 22 + Math.sin(i * 2) * 5;
+        ctx.fillStyle = `rgba(222, 212, 198, ${((1 - p) * 0.42).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(px, py, 8 + p * 14, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (type === "impactBurst") {
+      const x = opts.x ?? 360, y = opts.y ?? 620, r = opts.r ?? 58;
+      ctx.strokeStyle = opts.color || "#FFF8E6";
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = "round";
+      const rays = opts.rays ?? 7;
+      for (let i = 0; i < rays; i++) {
+        const a = -Math.PI * 0.92 + (i / (rays - 1)) * Math.PI * 0.84;
+        const p = 0.8 + Math.sin(t * 14 + i) * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * (r * 0.55), y + Math.sin(a) * (r * 0.55));
+        ctx.lineTo(x + Math.cos(a) * (r * p), y + Math.sin(a) * (r * p));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 6. Authentic Indian Village Courtyard Diorama (Day with Sunbeams OR Starry Moonlit Night!)
+  function storyVillageBackdrop(ctx, opts = {}, t = 0) {
+    const night = (opts.timeOfDay || "night") === "night";
+    const panX = opts.panX ?? 0;
+
+    // 1) Sky Gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, 640);
+    if (night) {
+      sky.addColorStop(0, "#121E3E");
+      sky.addColorStop(0.52, "#1F3666");
+      sky.addColorStop(1, "#354F7E");
+    } else {
+      sky.addColorStop(0, "#2C94DC");
+      sky.addColorStop(0.58, "#6EC2EC");
+      sky.addColorStop(1, "#C6E2DC");
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, 680);
+
+    // 2) Celestial Sky Layer (Stars + Cratered Full Moon OR Rotating Painterly Sunbeams!)
+    if (night) {
+      const rng = mulberry32(7104);
+      for (let i = 0; i < 95; i++) {
+        const sx = rng() * W, sy = rng() * 540;
+        const tw = 0.35 + 0.65 * Math.sin(t * (1.6 + rng() * 2.4) + i);
+        const sr = 1.0 + rng() * 2.2;
+        ctx.fillStyle = `rgba(242, 246, 255, ${tw.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      }
+      // Soft translucent night clouds
+      ctx.fillStyle = "rgba(110, 140, 190, 0.22)";
+      for (const [cx, cy, rx] of [[120, 310, 110], [560, 220, 95], [310, 410, 120]]) {
+        const dx = cx + Math.sin(t * 0.22 + cy) * 14 - panX * 0.12;
+        ctx.beginPath();
+        ctx.arc(dx, cy, rx * 0.45, 0, Math.PI * 2);
+        ctx.arc(dx - rx * 0.45, cy + 12, rx * 0.34, 0, Math.PI * 2);
+        ctx.arc(dx + rx * 0.48, cy + 14, rx * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Luminous Cratered Full Moon
+      const mx = opts.moonX ?? 592, my = opts.moonY ?? 342;
+      const mg = ctx.createRadialGradient(mx, my, 20, mx, my, 120);
+      mg.addColorStop(0, "rgba(255, 252, 232, 0.55)");
+      mg.addColorStop(0.5, "rgba(200, 222, 255, 0.18)");
+      mg.addColorStop(1, "rgba(180, 200, 255, 0)");
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, 120, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#F6F3E4";
+      ctx.beginPath(); ctx.arc(mx, my, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(192, 190, 174, 0.42)";
+      ctx.beginPath(); ctx.arc(mx - 14, my - 8, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx + 14, my + 12, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx + 10, my - 18, 5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Daylight Glowing Sun + Rotating Painterly Chalk Sunbeams!
+      const sx = 148, sy = 292;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(t * 0.08);
+      ctx.strokeStyle = "rgba(255, 250, 212, 0.42)";
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 62, Math.sin(a) * 62);
+        ctx.lineTo(Math.cos(a) * 142, Math.sin(a) * 142);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = "#FFF096";
+      ctx.beginPath(); ctx.arc(sx, sy, 46, 0, Math.PI * 2); ctx.fill();
+
+      // Silky-smooth unified flat-bottom clouds (zero double-alpha seams!)
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = "#FFFDF6";
+      for (const [cx, cy, sc] of [[56, 336, 1.0], [600, 224, 0.92]]) {
+        const dx = cx + Math.sin(t * 0.25 + cy) * 10;
+        ctx.beginPath();
+        ctx.moveTo(dx - 32 * sc, cy + 16 * sc);
+        ctx.arc(dx - 2 * sc, cy - 8 * sc, 32 * sc, Math.PI * 0.72, Math.PI * 1.85);
+        ctx.arc(dx + 44 * sc, cy - 22 * sc, 40 * sc, Math.PI * 1.08, Math.PI * 1.94);
+        ctx.arc(dx + 88 * sc, cy - 6 * sc, 28 * sc, Math.PI * 1.25, Math.PI * 0.28);
+        ctx.lineTo(dx - 32 * sc, cy + 16 * sc);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3) Distant Misty Hills & Tree Silhouettes (Parallax 0.35x)
+    ctx.save();
+    ctx.translate(-panX * 0.35, 0);
+    ctx.fillStyle = night ? "#1F3B4A" : "#6E9876";
+    ctx.beginPath();
+    ctx.moveTo(-200, 720);
+    ctx.quadraticCurveTo(140, 520, 420, 620);
+    ctx.quadraticCurveTo(640, 480, 960, 640);
+    ctx.lineTo(960, 760); ctx.lineTo(-200, 760); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = night ? "#1D4446" : "#4E7E4C";
+    for (const [hx, hy, rx, ry] of [[80, 620, 150, 96], [560, 608, 175, 118], [910, 616, 160, 108]]) {
+      ctx.beginPath(); ctx.ellipse(hx, hy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // 4) Village Courtyard Wall, Hut Corner, Wooden Gate, Bench & Blue Plastic Drum (Parallax 1.0x)
+    ctx.save();
+    ctx.translate(-panX, 0);
+
+    // Courtyard mud/stone boundary wall
+    const wallY = 678;
+    storyPaintFill(ctx, (c) => {
+      c.moveTo(-260, wallY + 6);
+      for (let wx = -240; wx <= 1180; wx += 90) {
+        c.quadraticCurveTo(wx + 45, wallY - 12 + ((wx * 13) % 14), wx + 90, wallY + 4);
+      }
+      c.lineTo(1180, 810); c.lineTo(-260, 810); c.closePath();
+    }, {
+      fill: night ? "#625864" : "#C69E64",
+      lightFill: night ? "#746874" : "#D8B278",
+      darkFill: night ? "#48404C" : "#9E7844",
+      chalk: 0.55,
+    });
+
+    // Optional village thatched hut edge on left
+    if (opts.hut !== false) {
+      storyPaintFill(ctx, (c) => c.rect(-160, 588, 198, 224), {
+        fill: night ? "#4E4246" : "#B8844A", chalk: 0.5,
+      });
+      if (night && opts.hutWindowGlow) {
+        ctx.fillStyle = "#F4D468";
+        ctx.fillRect(-44, 680, 42, 46);
+      }
+      storyPaintFill(ctx, (c) => {
+        c.moveTo(-180, 602); c.lineTo(44, 520); c.lineTo(86, 616); c.lineTo(-180, 616); c.closePath();
+      }, { fill: night ? "#5C4E4A" : "#D4A43C", chalk: 0.5 });
+    }
+
+    // Wooden fence gate + tether posts with yellow rope wraps
+    if (opts.gate !== false) {
+      const gx = opts.gateX ?? 508;
+      // Slatted wooden gate
+      if (!opts.gateOpen) {
+        storyPaintFill(ctx, (c) => rr(c, gx, 642, 168, 152, 4), {
+          fill: night ? "#4A3A3A" : "#8E5E2E", pattern: "wood", chalk: 0.45,
+        });
+      }
+      // Tall dark wooden gate posts with yellow rope loops
+      for (const px of [gx - 18, gx + 164]) {
+        storyPaintFill(ctx, (c) => rr(c, px, 560, 32, 240, 4), {
+          fill: night ? "#4C3B38" : "#7A4C24", pattern: "wood", chalk: 0.45,
+        });
+        ctx.strokeStyle = "#E4C86E"; ctx.lineWidth = 4;
+        for (const wy of [718, 730]) {
+          ctx.beginPath(); ctx.moveTo(px - 2, wy); ctx.lineTo(px + 34, wy); ctx.stroke();
+        }
+      }
+    }
+
+    // Blue ribbed plastic village water drum (iconic detail across ALL courtyard scenes!)
+    if (opts.drum !== false) {
+      const dx = opts.drumX ?? 322;
+      storyPaintFill(ctx, (c) => rr(c, dx, 682, 82, 126, 8), {
+        fill: night ? "#2D5A98" : "#4482BE", lightFill: night ? "#4276B8" : "#62A2DC",
+        darkFill: night ? "#1C3C6C" : "#2C5E92", chalk: 0.55,
+      });
+      ctx.strokeStyle = "rgba(220, 238, 255, 0.35)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(dx + 41, 686, 36, 9, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Rustic wooden bench on left
+    if (opts.bench !== false) {
+      const bx = opts.benchX ?? 62;
+      ctx.fillStyle = night ? "#4E3E3C" : "#9E723C";
+      ctx.fillRect(bx, 768, 170, 14);
+      ctx.fillRect(bx + 18, 782, 12, 34);
+      ctx.fillRect(bx + 138, 782, 12, 34);
+    }
+
+    // Optional hanging streetlamp on wall (Scene 8 mother running away!)
+    if (opts.lantern) {
+      storyMacroProp(ctx, "hangingLantern", { x: opts.lanternX ?? 346, y: 536, height: 274 }, t);
+    }
+
+    ctx.restore();
+
+    // 5) Foreground Courtyard Ground (Ochre Gold Day OR Deep Slate-Purple Night!)
+    const gr = ctx.createLinearGradient(0, 790, 0, H);
+    if (night) {
+      gr.addColorStop(0, "#504A5E");
+      gr.addColorStop(0.32, "#383446");
+      gr.addColorStop(1, "#1D1B2A");
+    } else {
+      gr.addColorStop(0, "#D6AA4C");
+      gr.addColorStop(0.38, "#BE9034");
+      gr.addColorStop(1, "#8A621C");
+    }
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 796, W, H - 796);
+
+    // Subtle ground chalk texture + tiny grass tufts
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    const pat = ctx.createPattern(getChalkTexture(), "repeat");
+    if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 796, W, H - 796); }
+    ctx.restore();
+
+    // Foreground silhouette grass tuft in bottom corner
+    ctx.fillStyle = night ? "rgba(22, 30, 26, 0.55)" : "rgba(86, 114, 38, 0.42)";
+    ctx.beginPath();
+    ctx.moveTo(576, 1210); ctx.lineTo(560, 1110); ctx.lineTo(590, 1170);
+    ctx.lineTo(604, 1094); ctx.lineTo(618, 1174); ctx.lineTo(646, 1114);
+    ctx.lineTo(630, 1210); ctx.closePath(); ctx.fill();
+  }
+
+  // 7. Moonlit Firefly Forest Escape Backdrop (Scene 7 Baby Kid running to jungle!)
+  function storyForestBackdrop(ctx, opts = {}, t = 0) {
+    const panX = opts.panX ?? 0;
+    // Starry deep indigo sky
+    const sky = ctx.createLinearGradient(0, 0, 0, 740);
+    sky.addColorStop(0, "#0E1A36");
+    sky.addColorStop(0.55, "#1C3568");
+    sky.addColorStop(1, "#2A4778");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 760);
+
+    // Stars
+    const rng = mulberry32(3199);
+    for (let i = 0; i < 85; i++) {
+      const sx = rng() * W, sy = rng() * 520;
+      const tw = 0.35 + 0.65 * Math.sin(t * (1.8 + rng() * 2) + i);
+      ctx.fillStyle = `rgba(240, 246, 255, ${tw.toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(sx, sy, 1 + rng() * 2.1, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Moon peeking behind tall forest trunk
+    const mx = 590, my = 382;
+    ctx.fillStyle = "#F6F3E4";
+    ctx.beginPath(); ctx.arc(mx, my, 48, 0, Math.PI * 2); ctx.fill();
+
+    // Rolling dark forest canopies + tall tree trunk (parallax)
+    ctx.save();
+    ctx.translate(-panX * 0.45, 0);
+    ctx.fillStyle = "#162C38";
+    for (const [bx, by, br] of [[240, 610, 125], [380, 560, 138], [520, 620, 145], [760, 590, 130], [960, 610, 140]]) {
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "#141D26";
+    ctx.fillRect(584, 0, 48, 760);
+    ctx.restore();
+
+    // Moonlit forest floor
+    const gr = ctx.createLinearGradient(0, 750, 0, H);
+    gr.addColorStop(0, "#38527C");
+    gr.addColorStop(0.28, "#223456");
+    gr.addColorStop(1, "#0E1A32");
+    ctx.fillStyle = gr; ctx.fillRect(0, 750, W, H - 750);
+
+    // Stylized dark swaying forest reeds with delicate pale-outlined oval leaves!
+    ctx.save();
+    ctx.translate(-(panX % 360), 0);
+    for (let i = -2; i < 16; i++) {
+      const rx = i * 82 + 24;
+      const sway = Math.sin(t * 2.2 + i) * 6;
+      ctx.strokeStyle = "#142230";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(rx, 774); ctx.quadraticCurveTo(rx + sway * 0.5, 680, rx + sway, 620 + (i % 3) * 26); ctx.stroke();
+      ctx.fillStyle = "#162634";
+      ctx.strokeStyle = "rgba(182, 200, 218, 0.36)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(rx + sway, 610 + (i % 3) * 26, 12, 24, sway * 0.02, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Drifting golden fireflies!
+    storyMacroProp(ctx, "fireflies", { count: 16, yMin: 610, ySpan: 240, seed: 505 }, t);
+  }
+
+  // 8. Tilted Yellow Story Banner with Optional Top-Left Red Serrated PART Seal (@rupayastories signature!)
+  function drawStoryBanner(ctx, text, opts = {}, t = 0) {
+    const x = opts.x ?? W * 0.5;
+    const y = opts.y ?? 186;
+    const tilt = opts.tilt ?? -0.022;
+    const pop = Math.min(1, (t - (opts.delay || 0)) * 5.2);
+    if (pop <= 0) return;
+    const sc = 0.88 + 0.12 * (1 - Math.pow(1 - pop, 3));
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.rotate(tilt);
+
+    const fontSize = opts.fontSize ?? (text.length > 22 ? 40 : 46);
+    ctx.font = `400 ${fontSize}px "Anton", "Impact", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const tw = ctx.measureText(text).width;
+    const bw = Math.min(W - 60, Math.max(opts.minW ?? 520, tw + 54));
+    const bh = fontSize + 28;
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 6;
+    traceTornPaperRect(ctx, -bw / 2, -bh / 2, bw, bh, opts.seed ?? 311, 3.6);
+    ctx.fillStyle = opts.bg || "#F6D81E";
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = opts.fg || "#261E14";
+    ctx.fillText(text, 0, 2);
+    ctx.restore();
+
+    // Optional 12-point serrated crimson PART seal cleanly at top-left above banner!
+    if (opts.part) {
+      drawPartBadge(ctx, opts.part, pop, { x: x - bw * 0.43, y: y - bh * 1.12, r: 50 });
+    }
+  }
+
   window.CrayonEngine = {
     W, H,
     mulberry32, adjustHex, easeInOutCubic,
@@ -6094,5 +7662,8 @@
     // V11 Hand-Cut Paper-Craft Masterpiece Engine exports
     craftPaperPiece, craftJointedLimb, craftHand, craftFace, craftParticles,
     transitionDissolve, transitionIris, craftVillageDiorama, craftDockDiorama,
+    // V12 Organic Storybook Illustration & Living Anatomy Engine exports
+    storyPaintFill, storySoulEye, storyQuadruped, storyHuman, storyMacroProp,
+    storyVillageBackdrop, storyForestBackdrop, drawStoryBanner,
   };
 })();
