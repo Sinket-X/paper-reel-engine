@@ -1,4 +1,4 @@
-# 📄 Paper-Reel Engine (V12 Organic Storybook Illustration & Active-Word Karaoke Engine)
+# 📄 Paper-Reel Engine (V13 Anti-Laziness Perfection Loop & Organic Storybook Engine)
 
 Turn **any topic** into a ~45–52s vertical (9:16) animated storytelling reel — built **100% by code** with zero npm dependencies (HTML5 Canvas + headless Chromium + FFmpeg, **video-only / zero audio**).
 
@@ -7,6 +7,14 @@ This repo is both:
 - 🔧 **A Production Rendering Pipeline** → V9 Cold-Press Watercolor Storybook Engine (`crayon/crayon-engine.js`) + Marionette Cutout Engine (`paper-engine.js`)
 
 ---
+
+## 🎯 What's New in V13 (Anti-Laziness Skill & Mandatory 10/10 Frame-by-Frame Rating Gate)
+- **Clean Modular AI Skill Architecture**: Restructured into `SKILL.md` + `references/perfection-rubric.md` + `references/engine-api.md` + executable `scripts/audit-reel.js`.
+- **Zero-Laziness Mandate**: Explicitly pushes AI agents to write deep, bespoke **600–2,000+ line** reels instead of thin lazy drafts, banning boxy rectangles, flat plastic fills, dead dot eyes, and static red captions.
+- **Mandatory 10/10 Frame-by-Frame Self-Rating Loop (`scripts/audit-reel.js`)**:
+  - `node scripts/audit-reel.js <dir>` — automated anti-laziness code craft check
+  - `node scripts/audit-reel.js <dir> --init-scorecard <preview-dir>` — builds a 10-criterion per-frame `scorecard.json` across every rendered frame
+  - `node scripts/audit-reel.js <dir> --verify-lock` — **hard gate** that blocks final MP4 export if ANY single frame is unchecked, has unresolved micro-defects, or scores below **10/10**!
 
 ## 🌟 What's New in V12 (Organic Storybook Illustration & Anti-Slop Character Engine)
 Eliminates boxy, robotic, or lifeless AI character drawings forever with illustrator-grade organic anatomy:
