@@ -136,6 +136,7 @@
   window.StoryTimeline = {
     DURATION,
     FPS,
+    TOTAL_FRAMES: Math.round(DURATION * FPS),
     SHOTS,
     renderFrameAtTime,
   };

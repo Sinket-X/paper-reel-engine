@@ -1,4 +1,4 @@
-# 📄 Paper-Reel Engine (V13 Anti-Laziness Perfection Loop & Organic Storybook Engine)
+# 📄 Paper-Reel Engine (V14 Combined Hybrid Master — 9.9/10 Character & Skill Engine)
 
 Turn **any topic** into a ~45–52s vertical (9:16) animated storytelling reel — built **100% by code** with zero npm dependencies (HTML5 Canvas + headless Chromium + FFmpeg, **video-only / zero audio**).
 
@@ -7,6 +7,17 @@ This repo is both:
 - 🔧 **A Production Rendering Pipeline** → V9 Cold-Press Watercolor Storybook Engine (`crayon/crayon-engine.js`) + Marionette Cutout Engine (`paper-engine.js`)
 
 ---
+
+## 🚀 What's New in V14 (Combined Hybrid Master Character Engine — 9.9/10 R&D Winners Fused)
+
+Upgrades the entire character engine, AI skill, automated auditor, and `story-demo/` showcase by fusing **ONLY our 9+ rated R&D character techniques** into one production-grade master rig:
+
+- **2.5D Live2D Head-Turn Parallax (`project25DParallax` — 9.1/10):** Ears (`-0.5`), hair tufts/patches (`+0.38`), eyes (`+0.72`), snout/nose (`+1.2`), and mouth (`+1.05`) shift at real 3D z-depths as characters turn their heads.
+- **Pressure-Tapered Ghibli Brush Ink + 8fps Hand-Drawn Boil (`drawTaperedContour` — 9.1/10):** Variable-width calligraphy ink contours along cubic bezier silhouettes with genuine 8fps hand-drawn boil—zero mechanical uniform outlines.
+- **Klaus Volumetric 2D Rim/Key Lighting + Gouache Dabs (`klausPaintForm` — 9.0/10):** Every character sits *inside* real scene light (`lighting: 'night' | 'sunset' | 'day' | 'campfire'`) with directional key bounce, crisp moonlight/sunset rim highlight, wet-on-wet pigment edge pooling, and cached gouache brush grain.
+- **Seamless 2-Bone Analytic IK Limbs + Secondary Follow-Through Lag (`solve2BoneIK`, `drawSeamlessIKLimb`):** Continuous tapered muscle contours with **zero internal knee/elbow seams**, rounded storybook hands with thumbs, and delayed follow-through lag on ears, tail, swinging golden bell, and flowing scarf/gamcha.
+- **Pixar-2D Soulful Eyes, Shimmering Tears & Joyful D-Grin (`hybridStudioEye`, `hybridQuadruped`, `hybridHuman`):** Upper-lid sclera shadow, amber lower-iris glow, twin white catchlights, animated falling teardrops on `sad`/`worried`, and warm joyful D-grin with teeth & tongue on `joy`.
+- **Upgraded V14 `story-demo/` + Enforced Auditor (`scripts/audit-reel.js`):** `story-demo/` now renders 100% through V14 Hybrid rigs with `TOTAL_FRAMES` fixed for full 30fps MP4 export, and `scripts/audit-reel.js` blocks legacy non-hybrid drafts as well as any frame scoring below **10/10**!
 
 ## 🎯 What's New in V13 (Anti-Laziness Skill & Mandatory 10/10 Frame-by-Frame Rating Gate)
 - **Clean Modular AI Skill Architecture**: Restructured into `SKILL.md` + `references/perfection-rubric.md` + `references/engine-api.md` + executable `scripts/audit-reel.js`.

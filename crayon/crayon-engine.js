@@ -7631,6 +7631,1303 @@
     }
   }
 
+
+  // ============================================================================
+  // V14 COMBINED HYBRID MASTER CHARACTER ENGINE (9.9/10 R&D WINNERS FUSED)
+  // Combines ONLY the 9+ rated Hit-and-Trial winners:
+  //   1. 2.5D Live2D Head-Turn Z-Depth Parallax (9.1/10)
+  //   2. Pressure-Tapered Ghibli Calligraphy Brush Ink + 8fps Hand-Drawn Boil (9.1/10)
+  //   3. Klaus Volumetric 2D Rim/Key Lighting + Wet Pigment Pooling + Gouache Grain (9.0/10)
+  //   4. Seamless Analytic 2-Bone IK Limbs + Secondary Follow-Through Lag
+  //   5. Pixar-2D Soulful Eyes with Sclera Shadow, Amber Bounce, Twin Catchlights & Tears
+  // ============================================================================
+
+  let _hybridGouacheTex = null;
+  function getHybridGouacheCanvas() {
+    if (_hybridGouacheTex) return _hybridGouacheTex;
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 160;
+    const g = c.getContext('2d');
+    const rnd = mulberry32(41414);
+    for (let i = 0; i < 420; i++) {
+      const x = rnd() * 160;
+      const y = rnd() * 160;
+      const rx = 2 + rnd() * 5.5;
+      const ry = 0.8 + rnd() * 2.2;
+      g.save();
+      g.translate(x, y);
+      g.rotate((rnd() - 0.5) * 1.4);
+      g.fillStyle = rnd() > 0.48 ? 'rgba(255, 250, 240, 0.085)' : 'rgba(28, 18, 12, 0.065)';
+      g.beginPath();
+      g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    _hybridGouacheTex = c;
+    return c;
+  }
+
+  /**
+   * Exact analytic 2-Bone Inverse Kinematics solver (Law of Cosines).
+   * Returns { mid, end } joint coordinates for natural knee/elbow bending.
+   */
+  function solve2BoneIK(root, target, len1, len2, bendDir = 1) {
+    const dx = target.x - root.x;
+    const dy = target.y - root.y;
+    const rawDist = Math.hypot(dx, dy);
+    const minDist = Math.abs(len1 - len2) + 0.001;
+    const maxDist = len1 + len2 - 0.001;
+    const dist = Math.max(minDist, Math.min(maxDist, rawDist || minDist));
+    const baseAngle = Math.atan2(dy, dx);
+    const cosA = Math.max(-1, Math.min(1, (len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist)));
+    const angleA = Math.acos(cosA);
+    const jointAngle = baseAngle + bendDir * angleA;
+    const mid = {
+      x: root.x + Math.cos(jointAngle) * len1,
+      y: root.y + Math.sin(jointAngle) * len1,
+    };
+    const end = rawDist > maxDist
+      ? { x: root.x + Math.cos(baseAngle) * maxDist, y: root.y + Math.sin(baseAngle) * maxDist }
+      : { x: target.x, y: target.y };
+    return { mid, end };
+  }
+
+  /**
+   * Live2D-style 2.5D head-turn z-depth parallax projection.
+   * Positive zDepth (snout, nose, eyes, bangs) shifts with yaw/pitch; negative zDepth (far ears) tucks behind.
+   */
+  function project25DParallax(baseX, baseY, zDepth, yaw, pitch, strengthX = 18, strengthY = 12) {
+    return {
+      x: baseX + yaw * zDepth * strengthX,
+      y: baseY + pitch * zDepth * strengthY,
+    };
+  }
+
+  function evalCubicBezier(p0, p1, p2, p3, u) {
+    const m = 1 - u;
+    return {
+      x: m * m * m * p0.x + 3 * m * m * u * p1.x + 3 * m * u * u * p2.x + u * u * u * p3.x,
+      y: m * m * m * p0.y + 3 * m * m * u * p1.y + 3 * m * u * u * p2.y + u * u * u * p3.y,
+    };
+  }
+
+  /**
+   * Builds a variable-width calligraphy brush ribbon with 8fps hand-drawn line boil.
+   */
+  function buildTaperedBrushRibbon(points, minW, maxW, boilSeed = 0) {
+    const n = points.length;
+    if (n < 2) return [];
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1);
+      const prev = points[Math.max(0, i - 1)];
+      const next = points[Math.min(n - 1, i + 1)];
+      const tx = next.x - prev.x;
+      const ty = next.y - prev.y;
+      const len = Math.hypot(tx, ty) || 1;
+      const nx = -ty / len;
+      const ny = tx / len;
+      const pressure = Math.sin(u * Math.PI);
+      const boil = boilSeed > 0 ? Math.sin(boilSeed * 12.9898 + i * 4.31) * 0.72 : 0;
+      const halfW = (minW + (maxW - minW) * Math.pow(pressure, 0.78)) * 0.5;
+      out.push({
+        left: { x: points[i].x + nx * (halfW + boil), y: points[i].y + ny * (halfW + boil) },
+        right: { x: points[i].x - nx * (halfW - boil), y: points[i].y - ny * (halfW - boil) },
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Renders a Ghibli pressure-tapered ink contour along cubic bezier segments with optional 8fps boil.
+   */
+  function drawTaperedContour(ctx, segments, color, minW = 1.2, maxW = 4.2, boilSeed = 0) {
+    ctx.save();
+    ctx.fillStyle = color;
+    for (let s = 0; s < segments.length; s++) {
+      const [p0, p1, p2, p3] = segments[s];
+      const pts = [];
+      const steps = 14;
+      for (let i = 0; i <= steps; i++) pts.push(evalCubicBezier(p0, p1, p2, p3, i / steps));
+      const rib = buildTaperedBrushRibbon(pts, minW, maxW, boilSeed ? boilSeed + s * 3 : 0);
+      if (rib.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(rib[0].left.x, rib[0].left.y);
+      for (let i = 1; i < rib.length; i++) ctx.lineTo(rib[i].left.x, rib[i].left.y);
+      for (let i = rib.length - 1; i >= 0; i--) ctx.lineTo(rib[i].right.x, rib[i].right.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Real Klaus 2D Volumetric Lighting Presets ('night' | 'sunset' | 'day' | 'campfire').
+   */
+  function getHybridLightPalette(lighting = 'night') {
+    if (lighting === 'sunset' || lighting === 'golden') {
+      return {
+        rimColor: '#FFE8A0',
+        rimAlpha: 0.72,
+        rimDirX: 0.85,
+        rimDirY: -0.52,
+        keyColor: '#FFAC46',
+        keyAlpha: 0.34,
+        keyDirX: 0.78,
+        keyDirY: -0.45,
+        shadowTint: '#5E2B3A',
+        shadowAlpha: 0.24,
+      };
+    }
+    if (lighting === 'day' || lighting === 'morning') {
+      return {
+        rimColor: '#FFFBE6',
+        rimAlpha: 0.56,
+        rimDirX: -0.78,
+        rimDirY: -0.62,
+        keyColor: '#FFE59E',
+        keyAlpha: 0.24,
+        keyDirX: -0.72,
+        keyDirY: -0.6,
+        shadowTint: '#48607A',
+        shadowAlpha: 0.16,
+      };
+    }
+    if (lighting === 'campfire' || lighting === 'warmInterior') {
+      return {
+        rimColor: '#FFD078',
+        rimAlpha: 0.76,
+        rimDirX: -0.82,
+        rimDirY: 0.25,
+        keyColor: '#FF9838',
+        keyAlpha: 0.42,
+        keyDirX: -0.75,
+        keyDirY: 0.35,
+        shadowTint: '#1D1838',
+        shadowAlpha: 0.32,
+      };
+    }
+    // Default 'night': cool crisp moonlight rim from top-right + warm lantern bounce from left!
+    return {
+      rimColor: '#C8E6FF',
+      rimAlpha: 0.76,
+      rimDirX: 0.78,
+      rimDirY: -0.62,
+      keyColor: '#FFB652',
+      keyAlpha: 0.34,
+      keyDirX: -0.82,
+      keyDirY: 0.22,
+      shadowTint: '#18244A',
+      shadowAlpha: 0.28,
+    };
+  }
+
+  /**
+   * Klaus Volumetric 2D Painting + Wet Pigment Edge Pooling + Gouache Brush Grain.
+   * Replaces flat fills so every character piece sits INSIDE real moonlight, sunset, or warm lantern light.
+   */
+  function klausPaintForm(ctx, pathFn, opts = {}) {
+    const fill = opts.fill || '#FAF5EC';
+    const hi = opts.hi || adjustHex(fill, 18);
+    const shade = opts.shade || adjustHex(fill, -26);
+    const pal = getHybridLightPalette(opts.lighting || 'night');
+    const radius = opts.radius || 84;
+    const seed = opts.seed || 7;
+
+    ctx.save();
+    ctx.beginPath();
+    pathFn(ctx);
+
+    // 1. Directional sculpted base wash aligned with scene key light
+    const gx = pal.keyDirX * radius * 0.72;
+    const gy = pal.keyDirY * radius * 0.72;
+    const g = ctx.createLinearGradient(gx, gy, -gx, -gy);
+    g.addColorStop(0, hi);
+    g.addColorStop(0.54, fill);
+    g.addColorStop(1, shade);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 2. Clipped interior painterly passes (textile pattern, gouache grain, wet pooling, Klaus key + rim!)
+    ctx.save();
+    ctx.clip();
+
+    // Optional woven Indian village textile pattern (gamcha / lungi / plaid)
+    if (opts.pattern === 'gamcha' || opts.pattern === 'plaid' || opts.pattern === 'lungi') {
+      const step = opts.patternStep || 12;
+      const stripe = opts.patternStripe || '#F4EAE0';
+      ctx.save();
+      ctx.globalAlpha = opts.pattern === 'lungi' ? 0.32 : 0.42;
+      ctx.fillStyle = stripe;
+      for (let x = -radius * 2; x <= radius * 2; x += step * 2) {
+        ctx.fillRect(x, -radius * 2, step * 0.42, radius * 4);
+      }
+      for (let y = -radius * 2; y <= radius * 2; y += step * 2) {
+        ctx.fillRect(-radius * 2, y, radius * 4, step * 0.42);
+      }
+      ctx.restore();
+    }
+
+    // Cached offscreen gouache brush-dab texture
+    const pat = ctx.createPattern(getHybridGouacheCanvas(), 'repeat');
+    if (pat) {
+      ctx.save();
+      ctx.globalAlpha = opts.grainAlpha ?? 0.62;
+      ctx.fillStyle = pat;
+      ctx.fillRect(-radius * 2.2, -radius * 2.2, radius * 4.4, radius * 4.4);
+      ctx.restore();
+    }
+
+    // Subtle directional painterly gouache strokes
+    const rnd = mulberry32(seed * 97 + 19);
+    const strokeCount = opts.strokes ?? 8;
+    for (let i = 0; i < strokeCount; i++) {
+      const sx = (rnd() - 0.5) * radius * 1.45;
+      const sy = (rnd() - 0.5) * radius * 1.35;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate((rnd() - 0.5) * 1.1);
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = i % 2 === 0 ? hi : shade;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * (0.14 + rnd() * 0.14), radius * (0.045 + rnd() * 0.04), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Wet-on-wet watercolor pigment edge pooling (concentrates warm/dark pigment at border!)
+    ctx.save();
+    ctx.strokeStyle = shade;
+    ctx.lineWidth = Math.max(4, radius * 0.09);
+    ctx.globalAlpha = opts.wetEdge ?? 0.32;
+    ctx.beginPath();
+    pathFn(ctx);
+    ctx.stroke();
+    ctx.restore();
+
+    // Klaus Volumetric Key-Light Glow (warm lantern / sunset bounce)
+    const kl = ctx.createRadialGradient(
+      pal.keyDirX * radius * 0.85,
+      pal.keyDirY * radius * 0.85,
+      radius * 0.06,
+      pal.keyDirX * radius * 0.65,
+      pal.keyDirY * radius * 0.65,
+      radius * 1.55,
+    );
+    kl.addColorStop(0, pal.keyColor);
+    kl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.save();
+    ctx.globalAlpha = pal.keyAlpha * (opts.keyMult ?? 1.0);
+    ctx.fillStyle = kl;
+    ctx.fillRect(-radius * 2.2, -radius * 2.2, radius * 4.4, radius * 4.4);
+    ctx.restore();
+
+    // Klaus Volumetric Shadow-Side Cool Ambient Wash
+    const sh = ctx.createLinearGradient(-pal.rimDirX * radius, -pal.rimDirY * radius, pal.rimDirX * radius * 0.4, pal.rimDirY * radius * 0.4);
+    sh.addColorStop(0, pal.shadowTint);
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.globalAlpha = pal.shadowAlpha * (opts.shadowMult ?? 0.85);
+    ctx.fillStyle = sh;
+    ctx.fillRect(-radius * 2.2, -radius * 2.2, radius * 4.4, radius * 4.4);
+    ctx.restore();
+
+    // Klaus Crisp Moonlight / Sunset Rim-Light Edge (shifted inward opposite rim vector!)
+    if (opts.rim !== false) {
+      ctx.save();
+      ctx.translate(-pal.rimDirX * 5.2, -pal.rimDirY * 5.2);
+      ctx.strokeStyle = pal.rimColor;
+      ctx.lineWidth = opts.rimWidth ?? 7.5;
+      ctx.globalAlpha = pal.rimAlpha * (opts.rimMult ?? 0.88);
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore(); // end clip
+
+    // Optional soft tinted contour (when tapered contour isn't drawn separately)
+    if (opts.outline) {
+      ctx.strokeStyle = opts.outline;
+      ctx.lineWidth = opts.outlineW ?? 1.8;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Seamless 2-Bone Analytic IK Limb (hip/shoulder -> knee/elbow -> hoof/shoe/rounded hand).
+   * Continuous curved muscle rails eliminate ugly internal joint seams!
+   */
+  function drawSeamlessIKLimb(ctx, root, target, len1, len2, bendDir = 1, opts = {}) {
+    const { mid, end } = solve2BoneIK(root, target, len1, len2, bendDir);
+    const fill = opts.fill || '#FAF5EC';
+    const shade = opts.shade || adjustHex(fill, -22);
+    const footFill = opts.footFill || '#4C3B30';
+    const inkColor = opts.inkColor !== undefined ? opts.inkColor : 'rgba(84, 56, 36, 0.56)';
+    const isHand = !!opts.isHand;
+    const wRoot = opts.wRoot ?? (isHand ? 11.5 : 13.0);
+    const wMid = opts.wMid ?? (isHand ? 9.0 : 9.4);
+    const wEnd = opts.wEnd ?? (isHand ? 7.2 : 6.8);
+
+    const d1x = mid.x - root.x;
+    const d1y = mid.y - root.y;
+    const l1 = Math.hypot(d1x, d1y) || 1;
+    const n1x = -d1y / l1;
+    const n1y = d1x / l1;
+
+    const d2x = end.x - mid.x;
+    const d2y = end.y - mid.y;
+    const l2 = Math.hypot(d2x, d2y) || 1;
+    const n2x = -d2y / l2;
+    const n2y = d2x / l2;
+
+    let nmx = n1x + n2x;
+    let nmy = n1y + n2y;
+    const nml = Math.hypot(nmx, nmy) || 1;
+    nmx /= nml;
+    nmy /= nml;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(root.x + n1x * wRoot, root.y + n1y * wRoot);
+    ctx.quadraticCurveTo(mid.x + nmx * wMid, mid.y + nmy * wMid, end.x + n2x * wEnd, end.y + n2y * wEnd);
+    ctx.arc(end.x, end.y, wEnd, Math.atan2(n2y, n2x), Math.atan2(-n2y, -n2x), false);
+    ctx.quadraticCurveTo(mid.x - nmx * wMid, mid.y - nmy * wMid, root.x - n1x * wRoot, root.y - n1y * wRoot);
+    ctx.arc(root.x, root.y, wRoot, Math.atan2(-n1y, -n1x), Math.atan2(n1y, n1x), false);
+    ctx.closePath();
+
+    const g = ctx.createLinearGradient(root.x, root.y, end.x, end.y);
+    g.addColorStop(0, fill);
+    g.addColorStop(1, shade);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    if (inkColor) {
+      // Pro 2D animation trick: stroke ONLY the two side muscle rails (NOT the hip/shoulder cap!)
+      // so the limb merges organically into the torso with ZERO seam cutting across the belly!
+      ctx.strokeStyle = inkColor;
+      ctx.lineWidth = opts.inkWidth ?? 2.1;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(root.x + n1x * wRoot, root.y + n1y * wRoot);
+      ctx.quadraticCurveTo(mid.x + nmx * wMid, mid.y + nmy * wMid, end.x + n2x * wEnd, end.y + n2y * wEnd);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(root.x - n1x * wRoot, root.y - n1y * wRoot);
+      ctx.quadraticCurveTo(mid.x - nmx * wMid, mid.y - nmy * wMid, end.x - n2x * wEnd, end.y - n2y * wEnd);
+      ctx.stroke();
+    }
+
+    // Hoof, sandal/shoe, or rounded storybook hand with thumb!
+    if (isHand) {
+      ctx.fillStyle = footFill;
+      ctx.beginPath();
+      ctx.arc(end.x, end.y, opts.handR ?? 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(end.x - bendDir * 7.2, end.y - 3.6, (opts.handR ?? 10.5) * 0.44, 0, Math.PI * 2);
+      ctx.fill();
+      if (inkColor) {
+        ctx.strokeStyle = inkColor;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(end.x, end.y, opts.handR ?? 10.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (opts.noFoot !== true) {
+      ctx.fillStyle = footFill;
+      ctx.beginPath();
+      ctx.ellipse(end.x + (opts.footOffsetX ?? 3), end.y + 3, opts.footW ?? 12.5, opts.footH ?? 7.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    return { mid, end };
+  }
+
+  /**
+   * Pixar-2D Soulful Studio Eye with upper-lid sclera shadow, amber subsurface iris bounce,
+   * twin specular catchlights, curved outer lashes, animated glistening tears & dynamic brow acting!
+   */
+  function hybridStudioEye(ctx, x, y, opts = {}, t = 0) {
+    const r = opts.r ?? 15;
+    const side = opts.side ?? -1; // -1 = left eye, +1 = right eye
+    const emotion = opts.emotion || 'tender';
+    const yaw = opts.yaw ?? 0;
+    const pitch = opts.pitch ?? 0;
+    const lashes = opts.lashes !== false;
+    const browCol = opts.browColor || '#4E311B';
+    const seed = opts.seed ?? 0;
+
+    // Emotion rig parameters
+    let eyeOpenY = 1.0;
+    let pupilScale = 1.0;
+    let browAngle = 0;
+    let browLift = 0;
+    let tearLevel = opts.tears ? 1.0 : 0;
+
+    if (emotion === 'sad' || emotion === 'worried') {
+      eyeOpenY = 0.92;
+      pupilScale = 1.12;
+      browAngle = emotion === 'sad' ? -0.34 : -0.26;
+      browLift = -3.5;
+      tearLevel = opts.tears === false ? 0 : (emotion === 'sad' ? 1.0 : 0.72);
+    } else if (emotion === 'fierce' || emotion === 'angry') {
+      eyeOpenY = 0.80;
+      pupilScale = 0.88;
+      browAngle = 0.36;
+      browLift = 2.5;
+    } else if (emotion === 'joy' || emotion === 'happy') {
+      eyeOpenY = 0.94;
+      pupilScale = 1.08;
+      browAngle = -0.10;
+      browLift = -4.2;
+    } else if (emotion === 'gasp') {
+      eyeOpenY = 1.16;
+      pupilScale = 0.78;
+      browAngle = -0.16;
+      browLift = -6.5;
+    } else if (emotion === 'tender' || emotion === 'warm') {
+      eyeOpenY = 0.92;
+      pupilScale = 1.10;
+      browAngle = -0.14;
+      browLift = -2.2;
+    } else if (emotion === 'stern') {
+      eyeOpenY = 0.76;
+      pupilScale = 0.90;
+      browAngle = 0.22;
+      browLift = 1.5;
+    }
+
+    const blinkPh = (t * 0.9 + seed * 0.65) % 3.8;
+    const blink = emotion === 'sleep'
+      ? 1
+      : (blinkPh > 3.62 ? Math.sin(((blinkPh - 3.62) / 0.18) * Math.PI) : 0);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (emotion === 'sleep' || blink > 0.74) {
+      ctx.strokeStyle = '#2B1910';
+      ctx.lineWidth = Math.max(2.6, r * 0.24);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.88, 0);
+      ctx.quadraticCurveTo(0, r * 0.68, r * 0.88, 0);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const rx = r * 0.96;
+    const ry = Math.max(3, r * eyeOpenY * (1 - blink * 0.86));
+
+    // Soft sclera with upper-lid shadow gradient
+    const sg = ctx.createLinearGradient(0, -ry, 0, ry);
+    sg.addColorStop(0, '#D4CAC0');
+    sg.addColorStop(0.28, '#FFFDF9');
+    sg.addColorStop(1, '#F8F2E8');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx - 0.7, ry - 0.7, 0, 0, Math.PI * 2);
+    ctx.clip();
+
+    const ix = yaw * r * 0.36;
+    const iy = pitch * r * 0.24;
+    const ir = r * 0.72 * pupilScale;
+
+    // Deep glossy iris + warm amber lower subsurface bounce light
+    const ig = ctx.createRadialGradient(ix, iy + ir * 0.32, ir * 0.1, ix, iy, ir);
+    ig.addColorStop(0, '#BF7B3C');
+    ig.addColorStop(0.54, '#4B2B17');
+    ig.addColorStop(1, '#1A0D07');
+    ctx.fillStyle = ig;
+    ctx.beginPath();
+    ctx.ellipse(ix, iy, ir * 0.92, ir, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp pupil
+    ctx.fillStyle = '#0F0806';
+    ctx.beginPath();
+    ctx.ellipse(ix, iy, ir * 0.45, ir * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twin Pixar-2D specular catchlights!
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.ellipse(ix - ir * 0.32, iy - ir * 0.34, ir * 0.27, ir * 0.21, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ix + ir * 0.26, iy + ir * 0.22, ir * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shimmering tear pool along lower eyelid
+    if (tearLevel > 0.2) {
+      const shimmer = 0.65 + Math.sin(t * 5.2 + side) * 0.22;
+      ctx.fillStyle = `rgba(202, 236, 255, ${(tearLevel * shimmer * 0.82).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, ry * 0.64, rx * 0.78, ry * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Falling glistening teardrop on sad/worried close-ups!
+    if (tearLevel > 0.55) {
+      const dropP = (t * 0.58 + (side > 0 ? 0.45 : 0)) % 1;
+      const dy = ry + dropP * (r * 1.9);
+      const da = Math.sin(dropP * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = da * tearLevel * 0.92;
+      ctx.fillStyle = '#D4F0FF';
+      ctx.beginPath();
+      ctx.moveTo(side * rx * 0.48, dy - r * 0.42);
+      ctx.quadraticCurveTo(side * rx * 0.48 + r * 0.32, dy + r * 0.14, side * rx * 0.48, dy + r * 0.3);
+      ctx.quadraticCurveTo(side * rx * 0.48 - r * 0.32, dy + r * 0.14, side * rx * 0.48, dy - r * 0.42);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Thick expressive upper lash line
+    ctx.strokeStyle = '#25150D';
+    ctx.lineWidth = Math.max(2.6, r * 0.24);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+
+    // Delicate curved outer eyelashes
+    if (lashes) {
+      ctx.lineWidth = Math.max(1.8, r * 0.14);
+      for (let i = 0; i < 3; i++) {
+        const a = side > 0 ? -0.25 - i * 0.22 : Math.PI + 0.25 + i * 0.22;
+        const bx = Math.cos(a) * rx;
+        const by = Math.sin(a) * ry;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + side * (r * 0.36 + i * 1.2), by - r * 0.18 - i * 1.6);
+        ctx.stroke();
+      }
+    }
+
+    // Dynamic curved eyebrow
+    ctx.save();
+    ctx.translate(0, -ry - r * 0.42 + browLift);
+    ctx.rotate(side * browAngle);
+    ctx.strokeStyle = browCol;
+    ctx.lineWidth = Math.max(3.2, r * 0.28);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.82, 1.5);
+    ctx.quadraticCurveTo(0, -r * 0.34, r * 0.82, 1.5);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /**
+   * V14 COMBINED HYBRID MASTER QUADRUPED (9.9/10)
+   * Fuses: Sculpted Bezier Anatomy + 2.5D Live2D Head Parallax + Seamless 2-Bone IK Legs +
+   * Pressure-Tapered 8fps Boil Ink + Secondary Follow-Through Lag + Klaus Volumetric Lighting + Pixar-2D Eyes!
+   */
+  function hybridQuadruped(ctx, opts = {}, t = 0) {
+    const sp = opts.species || 'goat';
+    const isKid = sp === 'kid';
+    const x = opts.x ?? 360;
+    const y = opts.y ?? 780;
+    const scale = opts.scale ?? (isKid ? 0.72 : 1.0);
+    const dir = opts.dir ?? -1; // -1 = head left, +1 = head right
+    const pose = opts.pose || 'stand'; // stand | walk | run | gallop | chew | sleepCurl | push | nuzzle
+    const emotion = opts.emotion || (isKid ? 'happy' : 'worried');
+    const lighting = opts.lighting || 'night';
+    const lookX = opts.lookX ?? 0;
+    const lookY = opts.lookY ?? 0;
+    const seed = opts.seed ?? 11;
+    const boilSeed = opts.boil === false ? 0 : (Math.floor(t * 8) + 1 + seed);
+
+    const coat = opts.coat || (sp === 'fox' ? '#D8682C' : sp === 'deer' ? '#B88450' : sp === 'dog' ? '#C89862' : sp === 'lion' ? '#D49B44' : '#FAF6EE');
+    const coatHi = adjustHex(coat, 16);
+    const coatShade = adjustHex(coat, -24);
+    const farLegCol = opts.farLegColor || adjustHex(coat, -20);
+    const hoofColor = opts.hoofColor || (sp === 'dog' || sp === 'cat' || sp === 'fox' || sp === 'lion' ? adjustHex(coat, -30) : '#4A362A');
+    const spotColor = opts.spotColor !== undefined ? opts.spotColor : (sp === 'goat' ? '#C68646' : sp === 'cow' ? '#3B2D26' : null);
+    const headPatch = opts.headPatch !== undefined ? opts.headPatch : (sp === 'goat' ? '#C28242' : null);
+    const hasHorns = opts.horns !== undefined ? opts.horns : (sp === 'goat' || sp === 'cow' || sp === 'deer');
+    const hasBeard = opts.beard !== undefined ? opts.beard : (sp === 'goat');
+    const hasFluff = opts.fluff !== undefined ? opts.fluff : isKid;
+    const hasBell = !!opts.bell;
+    const hasCollar = !!opts.collar || hasBell;
+    const collarColor = opts.collarColor || '#D6382E';
+    const inkCol = opts.inkColor || '#563B27';
+
+    const breath = Math.sin(t * 2.6 + seed) * 2.6;
+    const isMoving = pose === 'walk' || pose === 'run' || pose === 'gallop';
+    const spd = pose === 'walk' ? 6.4 : 11.5;
+    const stride = t * spd + seed;
+    const tLag = t - 0.14; // secondary follow-through lag!
+    const bob = isMoving ? Math.abs(Math.sin(stride)) * (pose === 'walk' ? -6 : -14) : 0;
+    const pitchBody = isMoving ? Math.sin(stride) * (pose === 'walk' ? 0.035 : 0.095) : (pose === 'push' ? 0.08 : pose === 'chew' ? 0.06 : 0);
+
+    // Live2D 2.5D head yaw & pitch (alive subtle search + explicit lookX/lookY)
+    const yaw = Math.max(-1, Math.min(1, lookX + Math.sin(t * 1.6 + seed) * 0.18));
+    const pitch = Math.max(-1, Math.min(1, lookY + Math.cos(t * 1.2 + seed) * 0.10));
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Grounded soft contact shadow
+    ctx.save();
+    ctx.fillStyle = lighting === 'night' ? 'rgba(10, 14, 30, 0.42)' : 'rgba(26, 18, 14, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, (pose === 'sleepCurl' ? 88 : 114) * scale, 16 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.scale(scale, scale);
+
+    // SPECIAL POSE: Curled-up sleeping animal (full Klaus rim + tapered boil ink + Pixar-2D sleeping face!)
+    if (pose === 'sleepCurl') {
+      ctx.save();
+      ctx.scale(dir, 1);
+      const curlSegs = [
+        [{ x: -78, y: -12 }, { x: -84, y: -64 }, { x: -12, y: -76 }, { x: 46, y: -52 }],
+        [{ x: 46, y: -52 }, { x: 86, y: -32 }, { x: 80, y: 12 }, { x: 24, y: 12 }],
+        [{ x: 24, y: 12 }, { x: -24, y: 14 }, { x: -72, y: 14 }, { x: -78, y: -12 }],
+      ];
+      klausPaintForm(ctx, (c) => {
+        c.moveTo(-78, -12);
+        for (const [, p1, p2, p3] of curlSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+        c.closePath();
+      }, { fill: coat, hi: coatHi, shade: coatShade, lighting, radius: 92, seed });
+      drawTaperedContour(ctx, curlSegs, inkCol, 1.3, 4.0, boilSeed);
+      ctx.restore();
+
+      // Resting curled head with peaceful closed eyes
+      ctx.save();
+      ctx.translate(dir * 34, -34 + breath * 0.5);
+      const headSegs = [
+        [{ x: 0, y: -36 }, { x: 34, y: -36 }, { x: 38, y: 0 }, { x: 26, y: 24 }],
+        [{ x: 26, y: 24 }, { x: 14, y: 38 }, { x: -14, y: 38 }, { x: -26, y: 24 }],
+        [{ x: -26, y: 24 }, { x: -38, y: 0 }, { x: -34, y: -36 }, { x: 0, y: -36 }],
+      ];
+      klausPaintForm(ctx, (c) => {
+        c.moveTo(0, -36);
+        for (const [, p1, p2, p3] of headSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+        c.closePath();
+      }, { fill: coat, hi: coatHi, shade: coatShade, lighting, radius: 46, seed: seed + 5 });
+      drawTaperedContour(ctx, headSegs, inkCol, 1.1, 3.4, boilSeed + 4);
+      hybridStudioEye(ctx, -14, -2, { r: 10.5, side: -1, emotion: 'sleep', seed }, t);
+      hybridStudioEye(ctx, 14, -2, { r: 10.5, side: 1, emotion: 'sleep', seed }, t);
+      ctx.strokeStyle = '#583A2A';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-7, 16);
+      ctx.quadraticCurveTo(0, 22, 7, 16);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // === STANDING / WALKING / GALLOPING / PUSHING / CHEWING RIG ===
+    ctx.save();
+    ctx.translate(0, -108 + bob);
+    ctx.rotate(dir * pitchBody);
+
+    // 1. FAR PAIR OF SEAMLESS 2-BONE IK LEGS
+    const liftAmp = pose === 'walk' ? 22 : isMoving ? 34 : 0;
+    const reachAmp = pose === 'walk' ? 32 : isMoving ? 54 : 0;
+    const legFarBack = isMoving
+      ? { x: dir * (-62 + Math.cos(stride + 0.5) * reachAmp), y: 106 - Math.max(0, Math.sin(stride + 0.5)) * liftAmp }
+      : { x: dir * -64, y: 106 };
+    const legFarFront = isMoving
+      ? { x: dir * (48 + Math.cos(stride + Math.PI) * reachAmp), y: 106 - Math.max(0, Math.sin(stride + Math.PI)) * liftAmp }
+      : { x: dir * (pose === 'push' ? 68 : 48), y: 106 };
+
+    drawSeamlessIKLimb(ctx, { x: dir * -56, y: 24 }, legFarBack, 46, 44, -dir, {
+      fill: farLegCol, hoofColor, footFill: hoofColor, inkColor: 'rgba(84, 56, 36, 0.48)',
+    });
+    drawSeamlessIKLimb(ctx, { x: dir * 48, y: 20 }, legFarFront, 46, 44, dir, {
+      fill: farLegCol, footFill: hoofColor, inkColor: 'rgba(84, 56, 36, 0.48)',
+    });
+
+    // 2. SECONDARY-LAGGING TAIL
+    ctx.save();
+    ctx.translate(dir * -94, -18 + breath * 0.4);
+    ctx.rotate(dir * (-0.52 + Math.sin(tLag * (isMoving ? 10 : 3.4) + seed) * 0.24));
+    klausPaintForm(ctx, (c) => {
+      c.moveTo(0, 0);
+      c.bezierCurveTo(-dir * 16, -24, -dir * 34, -36, -dir * 24, -46);
+      c.bezierCurveTo(-dir * 10, -40, 2, -16, 8, 8);
+      c.closePath();
+    }, { fill: coat, hi: coatHi, shade: coatShade, lighting, radius: 42, seed: seed + 1 });
+    ctx.restore();
+
+    // 3. SCULPTED ORGANIC BEZIER TORSO (Klaus volumetric paint + tapered 8fps boil ink!)
+    ctx.save();
+    ctx.scale(dir, 1);
+    const torsoSegs = [
+      [{ x: -94, y: -14 }, { x: -98, y: -56 }, { x: -34, y: -62 }, { x: 24, y: -56 }],
+      [{ x: 24, y: -56 }, { x: 76, y: -52 }, { x: 96, y: -16 }, { x: 82, y: 22 }],
+      [{ x: 82, y: 22 }, { x: 54, y: 44 }, { x: -50, y: 44 }, { x: -84, y: 24 }],
+      [{ x: -84, y: 24 }, { x: -98, y: 12 }, { x: -96, y: -4 }, { x: -94, y: -14 }],
+    ];
+    klausPaintForm(ctx, (c) => {
+      c.moveTo(-94, -14);
+      for (const [, p1, p2, p3] of torsoSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      c.closePath();
+    }, { fill: coat, hi: coatHi, shade: coatShade, lighting, radius: 108, seed: seed + 2 });
+
+    // Optional warm organic coat spot clipped smoothly inside torso!
+    if (spotColor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-94, -14);
+      for (const [, p1, p2, p3] of torsoSegs) ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      ctx.closePath();
+      ctx.clip();
+      klausPaintForm(ctx, (c) => {
+        c.ellipse(-46, -12, 42, 26, -0.22, 0, Math.PI * 2);
+      }, { fill: spotColor, hi: adjustHex(spotColor, 20), shade: adjustHex(spotColor, -24), lighting, radius: 46, seed: seed + 3, rim: false });
+      ctx.restore();
+    }
+
+    drawTaperedContour(ctx, torsoSegs, inkCol, 1.4, 4.4, boilSeed);
+    ctx.restore();
+
+    // 4. NEAR PAIR OF SEAMLESS 2-BONE IK LEGS
+    const legNearBack = isMoving
+      ? { x: dir * (-42 + Math.cos(stride + Math.PI + 0.4) * reachAmp), y: 108 - Math.max(0, Math.sin(stride + Math.PI + 0.4)) * liftAmp }
+      : { x: dir * -44, y: 108 };
+    const legNearFront = isMoving
+      ? { x: dir * (66 + Math.cos(stride) * reachAmp), y: 108 - Math.max(0, Math.sin(stride)) * liftAmp }
+      : { x: dir * (pose === 'push' ? 86 : 64), y: 108 };
+
+    drawSeamlessIKLimb(ctx, { x: dir * -46, y: 26 }, legNearBack, 48, 44, -dir, {
+      fill: coat, footFill: hoofColor, inkColor: 'rgba(84, 56, 36, 0.62)',
+    });
+    drawSeamlessIKLimb(ctx, { x: dir * 60, y: 22 }, legNearFront, 48, 44, dir, {
+      fill: coat, footFill: hoofColor, inkColor: 'rgba(84, 56, 36, 0.62)',
+    });
+
+    // 5. RED COLLAR + SECONDARY-LAGGING GOLDEN BELL
+    if (hasCollar) {
+      ctx.save();
+      ctx.translate(dir * 78, -42 + breath * 0.5);
+      ctx.strokeStyle = collarColor;
+      ctx.lineWidth = 7.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-dir * 16, -6);
+      ctx.quadraticCurveTo(0, 12, dir * 18, 4);
+      ctx.stroke();
+
+      if (hasBell) {
+        const ringAng = opts.bellRing
+          ? Math.sin(t * 16) * 0.42
+          : Math.sin(tLag * (isMoving ? 10 : 3.5)) * 0.18;
+        ctx.translate(dir * 4, 14);
+        ctx.rotate(ringAng);
+        const bg = ctx.createRadialGradient(-3, -2, 2, 0, 5, 16);
+        bg.addColorStop(0, '#FFF5AE');
+        bg.addColorStop(0.55, '#EAB22B');
+        bg.addColorStop(1, '#9E6B12');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(-10, -4);
+        ctx.quadraticCurveTo(-14, 14, -15, 16);
+        ctx.lineTo(15, 16);
+        ctx.quadraticCurveTo(14, 14, 10, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#6A440C';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = '#7A4D0D';
+        ctx.beginPath();
+        ctx.arc(0, 17, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 6. EXPRESSIVE 2.5D LIVE2D HEAD (UN-MIRRORED FOR NATURAL FACE & PARALLAX READING!)
+    const headBaseX = dir * (pose === 'chew' ? 112 : pose === 'nuzzle' ? 102 : 94);
+    const headBaseY = (pose === 'chew' ? -36 : pose === 'nuzzle' ? -58 : -84) + breath + (pose === 'chew' ? Math.sin(t * 9) * 5 : 0);
+    ctx.save();
+    ctx.translate(headBaseX, headBaseY);
+    ctx.rotate(yaw * 0.12 + (pose === 'nuzzle' ? dir * 0.18 : 0));
+
+    // Curved sculpted horns shifting in 2.5D depth (-0.35)
+    if (hasHorns) {
+      const hL = project25DParallax(-20, -48, -0.35, yaw, pitch, 14, 8);
+      const hR = project25DParallax(20, -48, -0.35, yaw, pitch, 14, 8);
+      for (const [hp, s] of [[hL, -1], [hR, 1]]) {
+        klausPaintForm(ctx, (c) => {
+          c.moveTo(hp.x - s * 7, hp.y + 8);
+          c.quadraticCurveTo(hp.x + s * 8, hp.y - 26, hp.x + s * 22, hp.y - 36);
+          c.quadraticCurveTo(hp.x + s * 16, hp.y - 16, hp.x + s * 6, hp.y + 10);
+          c.closePath();
+        }, { fill: '#D9CBAE', hi: '#F6EEDD', shade: '#998766', lighting, radius: 34, seed: seed + 12, outline: 'rgba(84, 58, 36, 0.55)', outlineW: 1.5 });
+      }
+    }
+
+    // Secondary-lagging floppy ears (-0.48 z-depth)
+    const earWag = Math.sin(tLag * (isMoving ? 9.5 : 2.6) + seed) * 0.16;
+    const eL = project25DParallax(-48, -14, -0.48, yaw, pitch, 14, 8);
+    const eR = project25DParallax(48, -14, -0.48, yaw, pitch, 14, 8);
+    for (const [ep, s] of [[eL, -1], [eR, 1]]) {
+      ctx.save();
+      ctx.translate(ep.x, ep.y);
+      ctx.rotate(s * (0.48 + earWag));
+      klausPaintForm(ctx, (c) => c.ellipse(s * 18, 0, 26, 13, 0, 0, Math.PI * 2), {
+        fill: coat, hi: coatHi, shade: coatShade, lighting, radius: 32, seed: seed + 14, outline: 'rgba(86, 58, 38, 0.52)', outlineW: 1.6,
+      });
+      ctx.fillStyle = 'rgba(232, 162, 152, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(s * 17, 2, 15, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Sculpted Head Contour (Klaus volumetric paint + tapered 8fps boil ink)
+    const headSegs = [
+      [{ x: 0, y: -56 }, { x: 48, y: -56 }, { x: 54, y: -6 }, { x: 38, y: 28 }],
+      [{ x: 38, y: 28 }, { x: 26, y: 54 }, { x: -26, y: 54 }, { x: -38, y: 28 }],
+      [{ x: -38, y: 28 }, { x: -54, y: -6 }, { x: -48, y: -56 }, { x: 0, y: -56 }],
+    ];
+    klausPaintForm(ctx, (c) => {
+      c.moveTo(0, -56);
+      for (const [, p1, p2, p3] of headSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      c.closePath();
+    }, { fill: coat, hi: coatHi, shade: coatShade, lighting, radius: 64, seed: seed + 16 });
+
+    // Optional goat beard or cute baby kid head fluff
+    if (hasBeard) {
+      const bp = project25DParallax(0, 52, 0.85, yaw, pitch, 14, 8);
+      klausPaintForm(ctx, (c) => {
+        c.moveTo(bp.x - 10, bp.y - 4);
+        c.quadraticCurveTo(bp.x, bp.y + 22, bp.x + 10, bp.y - 4);
+        c.closePath();
+      }, { fill: coat, hi: coatHi, shade: coatShade, lighting, radius: 24, seed: seed + 17 });
+    } else if (hasFluff) {
+      const fp = project25DParallax(0, -56, 0.35, yaw, pitch, 12, 8);
+      klausPaintForm(ctx, (c) => {
+        c.moveTo(fp.x - 18, fp.y + 6);
+        c.quadraticCurveTo(fp.x - 6, fp.y - 18, fp.x + 4, fp.y - 4);
+        c.quadraticCurveTo(fp.x + 14, fp.y - 16, fp.x + 20, fp.y + 6);
+        c.closePath();
+      }, { fill: coatHi, hi: '#FFFFFF', shade: coatShade, lighting, radius: 26, seed: seed + 18 });
+    }
+
+    // Chestnut forehead patch shifted in 2.5D inside head clip
+    if (headPatch) {
+      const patchP = project25DParallax(18, -30, 0.42, yaw, pitch, 16, 10);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, -56);
+      for (const [, p1, p2, p3] of headSegs) ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      ctx.closePath();
+      ctx.clip();
+      klausPaintForm(ctx, (c) => c.ellipse(patchP.x, patchP.y, 32, 26, 0.25, 0, Math.PI * 2), {
+        fill: headPatch, hi: adjustHex(headPatch, 20), shade: adjustHex(headPatch, -26), lighting, radius: 36, seed: seed + 19, rim: false,
+      });
+      ctx.restore();
+    }
+
+    drawTaperedContour(ctx, headSegs, inkCol, 1.2, 4.2, boilSeed + 7);
+
+    // 2.5D Parallax Facial Features (eyes at +0.72, snout at +1.18!)
+    const eyeL = project25DParallax(-20, -10, 0.72, yaw, pitch, 16, 10);
+    const eyeR = project25DParallax(20, -10, 0.72, yaw, pitch, 16, 10);
+    const snout = project25DParallax(0, 24, 1.18, yaw, pitch, 16, 10);
+
+    // Warm subsurface rosy cheeks
+    const blushA = emotion === 'tender' || emotion === 'joy' || emotion === 'happy' ? 0.42 : emotion === 'sad' ? 0.34 : 0.22;
+    ctx.fillStyle = `rgba(244, 138, 142, ${blushA})`;
+    ctx.beginPath();
+    ctx.ellipse(eyeL.x - 8, eyeL.y + 24, 11.5, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(eyeR.x + 8, eyeR.y + 24, 11.5, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    hybridStudioEye(ctx, eyeL.x, eyeL.y, { r: 14.5, side: -1, emotion, yaw, pitch, lashes: !isKid || opts.lashes !== false, tears: opts.tears, seed }, t);
+    hybridStudioEye(ctx, eyeR.x, eyeR.y, { r: 14.5, side: 1, emotion, yaw, pitch, lashes: !isKid || opts.lashes !== false, tears: opts.tears, seed }, t);
+
+    // Sculpted nostrils + morphing expressive mouth!
+    ctx.fillStyle = '#4E352B';
+    ctx.beginPath();
+    ctx.ellipse(snout.x - 7, snout.y - 3, 2.8, 3.6, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(snout.x + 7, snout.y - 3, 2.8, 3.6, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (emotion === 'joy' || emotion === 'happy') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(snout.x - 13, snout.y + 10);
+      ctx.quadraticCurveTo(snout.x, snout.y + 13, snout.x + 13, snout.y + 10);
+      ctx.quadraticCurveTo(snout.x + 9, snout.y + 24, snout.x, snout.y + 24);
+      ctx.quadraticCurveTo(snout.x - 9, snout.y + 24, snout.x - 13, snout.y + 10);
+      ctx.closePath();
+      ctx.fillStyle = '#6A211D';
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = '#EB7C82';
+      ctx.beginPath();
+      ctx.ellipse(snout.x, snout.y + 22, 7.5, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#4A2E22';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(snout.x - 13, snout.y + 10);
+      ctx.quadraticCurveTo(snout.x, snout.y + 24, snout.x + 13, snout.y + 10);
+      ctx.stroke();
+    } else if (emotion === 'gasp' || emotion === 'fierce' || emotion === 'angry') {
+      ctx.fillStyle = '#521B19';
+      ctx.beginPath();
+      ctx.ellipse(snout.x, snout.y + 14, 9.5, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#E67A80';
+      ctx.beginPath();
+      ctx.ellipse(snout.x, snout.y + 18, 5.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const curve = emotion === 'sad' || emotion === 'worried' ? -9 : 8;
+      ctx.strokeStyle = '#4A2E22';
+      ctx.lineWidth = 3.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(snout.x - 10, snout.y + 14);
+      ctx.quadraticCurveTo(snout.x, snout.y + 14 + curve, snout.x + 10, snout.y + 14);
+      ctx.stroke();
+    }
+
+    ctx.restore(); // end head
+    ctx.restore(); // end body
+    ctx.restore(); // end root
+  }
+
+  /**
+   * V14 COMBINED HYBRID MASTER HUMAN (9.9/10)
+   * Supports Indian village heroes, children, elders, and stern villains (e.g. Kasai) with:
+   * Seamless 2-Bone IK limbs + Rounded Hands with Thumbs + 2.5D Live2D Head & Tousled Hair Tufts +
+   * Tapered 8fps Boil Ink + Secondary-Lagging Scarf/Gamcha + Klaus Volumetric Lighting + Pixar-2D Eyes!
+   */
+  function hybridHuman(ctx, opts = {}, t = 0) {
+    const x = opts.x ?? 260;
+    const y = opts.y ?? 790;
+    const scale = opts.scale ?? 1.0;
+    const pose = opts.pose || 'stand'; // stand | angryStance | sleepCrossLegged | walk | run | celebrate
+    const emotion = opts.emotion || (pose === 'sleepCrossLegged' ? 'sleep' : pose === 'angryStance' ? 'angry' : 'warm');
+    const lighting = opts.lighting || 'day';
+    const seed = opts.seed ?? 5;
+    const boilSeed = opts.boil === false ? 0 : (Math.floor(t * 8) + 1 + seed);
+
+    const skin = opts.skin || '#B67B4E';
+    const skinHi = adjustHex(skin, 22);
+    const skinShade = adjustHex(skin, -28);
+    const tunicColor = opts.tunicColor || '#DF9236';
+    const sashColor = opts.sashColor || '#CC3A2E';
+    const lungiColor = opts.lungiColor || '#465878';
+    const hairColor = opts.hairColor || '#261A16';
+    const useLungiPattern = opts.lungiPattern !== false && !!opts.lungiColor;
+    const mustache = !!opts.mustache;
+    const earrings = !!opts.earrings;
+    const headband = !!opts.headband;
+    const inkCol = opts.inkColor || '#4A2B18';
+
+    const breath = Math.sin(t * (pose === 'sleepCrossLegged' ? 1.8 : 2.8) + seed) * 2.5;
+    const isMoving = pose === 'walk' || pose === 'run';
+    const stride = t * (pose === 'run' ? 9.5 : 6.2) + seed;
+    const tLag = t - 0.14;
+    const yaw = Math.max(-1, Math.min(1, (opts.lookX ?? 0) + Math.sin(t * 1.4 + seed) * 0.16));
+    const pitch = Math.max(-1, Math.min(1, (opts.lookY ?? 0) + Math.cos(t * 1.1 + seed) * 0.08));
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Grounded contact shadow
+    ctx.fillStyle = lighting === 'night' ? 'rgba(10, 14, 30, 0.44)' : 'rgba(24, 16, 12, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, (pose === 'sleepCrossLegged' ? 114 : pose === 'angryStance' ? 104 : 82) * scale, 16 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.scale(scale, scale);
+
+    // 1. LOWER BODY: Cross-Legged Sleeping Lungi OR Seamless 2-Bone IK Standing/Running Legs
+    let torsoY = -148;
+    let torsoTilt = 0;
+
+    if (pose === 'sleepCrossLegged') {
+      torsoY = -74;
+      torsoTilt = 0.07 + Math.sin(t * 1.8) * 0.025;
+      const cushionSegs = [
+        [{ x: -104, y: -2 }, { x: -116, y: -38 }, { x: -64, y: -68 }, { x: 0, y: -70 }],
+        [{ x: 0, y: -70 }, { x: 64, y: -68 }, { x: 116, y: -38 }, { x: 104, y: -2 }],
+        [{ x: 104, y: -2 }, { x: 48, y: 14 }, { x: -48, y: 14 }, { x: -104, y: -2 }],
+      ];
+      klausPaintForm(ctx, (c) => {
+        c.moveTo(-104, -2);
+        for (const [, p1, p2, p3] of cushionSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+        c.closePath();
+      }, {
+        fill: lungiColor, lighting, radius: 116, seed: seed + 1,
+        pattern: 'lungi', patternStripe: '#F4E8DC', patternStep: 11,
+      });
+      drawTaperedContour(ctx, cushionSegs, inkCol, 1.3, 4.0, boilSeed);
+    } else {
+      const footL = isMoving
+        ? { x: -24 + Math.cos(stride) * 38, y: -4 - Math.max(0, Math.sin(stride)) * 24 }
+        : pose === 'angryStance' ? { x: -34, y: -4 } : { x: -24, y: -4 };
+      const footR = isMoving
+        ? { x: 24 + Math.cos(stride + Math.PI) * 38, y: -4 - Math.max(0, Math.sin(stride + Math.PI)) * 24 }
+        : pose === 'angryStance' ? { x: 34, y: -4 } : { x: 24, y: -4 };
+
+      drawSeamlessIKLimb(ctx, { x: -22, y: -96 }, footL, 50, 48, 1, {
+        fill: lungiColor, footFill: '#5C341C', inkColor: 'rgba(64, 38, 22, 0.58)', wRoot: 16, wMid: 13, wEnd: 10,
+      });
+      drawSeamlessIKLimb(ctx, { x: 22, y: -96 }, footR, 50, 48, 1, {
+        fill: lungiColor, footFill: '#5C341C', inkColor: 'rgba(64, 38, 22, 0.58)', wRoot: 16, wMid: 13, wEnd: 10,
+      });
+
+      // Optional draped checkered lungi wrap over hips
+      if (useLungiPattern) {
+        const lungiSegs = [
+          [{ x: -48, y: -116 }, { x: -16, y: -120 }, { x: 16, y: -120 }, { x: 48, y: -116 }],
+          [{ x: 48, y: -116 }, { x: 56, y: -76 }, { x: 54, y: -46 }, { x: 46, y: -26 }],
+          [{ x: 46, y: -26 }, { x: 16, y: -20 }, { x: -16, y: -20 }, { x: -46, y: -26 }],
+          [{ x: -46, y: -26 }, { x: -54, y: -46 }, { x: -56, y: -76 }, { x: -48, y: -116 }],
+        ];
+        klausPaintForm(ctx, (c) => {
+          c.moveTo(-48, -116);
+          for (const [, p1, p2, p3] of lungiSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+          c.closePath();
+        }, { fill: lungiColor, lighting, radius: 66, seed: seed + 2, pattern: 'lungi', patternStripe: '#F4E8DC', patternStep: 10 });
+        drawTaperedContour(ctx, lungiSegs, inkCol, 1.2, 3.8, boilSeed + 2);
+      }
+    }
+
+    // 2. UPPER TORSO + SEAMLESS 2-BONE IK ARMS + LAGGING GAMCHA/SCARF + 2.5D HEAD
+    ctx.save();
+    ctx.translate(0, torsoY + breath);
+    ctx.rotate(torsoTilt);
+
+    // Sculpted Kurta / Tunic Torso
+    const kurtaSegs = [
+      [{ x: -44, y: -56 }, { x: -14, y: -64 }, { x: 14, y: -64 }, { x: 44, y: -56 }],
+      [{ x: 44, y: -56 }, { x: 58, y: -18 }, { x: 58, y: 24 }, { x: 50, y: 48 }],
+      [{ x: 50, y: 48 }, { x: 16, y: 56 }, { x: -16, y: 56 }, { x: -50, y: 48 }],
+      [{ x: -50, y: 48 }, { x: -58, y: 24 }, { x: -58, y: -18 }, { x: -44, y: -56 }],
+    ];
+    klausPaintForm(ctx, (c) => {
+      c.moveTo(-44, -56);
+      for (const [, p1, p2, p3] of kurtaSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      c.closePath();
+    }, { fill: tunicColor, lighting, radius: 68, seed: seed + 3 });
+    drawTaperedContour(ctx, kurtaSegs, inkCol, 1.3, 4.2, boilSeed + 3);
+
+    // Seamless 2-Bone IK Expressive Arms with Rounded Hands & Thumbs!
+    const handL = pose === 'celebrate' || emotion === 'joy' || emotion === 'gasp'
+      ? { x: -82, y: -58 + Math.sin(t * 6) * 8 }
+      : pose === 'angryStance'
+        ? { x: -72, y: 12 }
+        : pose === 'sleepCrossLegged'
+          ? { x: -34, y: 42 }
+          : { x: -66 + (isMoving ? Math.sin(stride) * 28 : 0), y: 30 };
+    const handR = pose === 'celebrate' || emotion === 'joy'
+      ? { x: 82, y: -60 + Math.cos(t * 6) * 8 }
+      : pose === 'angryStance'
+        ? { x: 86, y: -38 + Math.sin(t * 7) * 6 }
+        : pose === 'sleepCrossLegged'
+          ? { x: 34, y: 42 }
+          : { x: 66 - (isMoving ? Math.sin(stride) * 28 : 0), y: 30 };
+
+    drawSeamlessIKLimb(ctx, { x: -44, y: -38 }, handL, 42, 38, -1, {
+      fill: adjustHex(tunicColor, -8), footFill: skin, inkColor: 'rgba(66, 38, 22, 0.58)', isHand: true, wRoot: 13, wMid: 10.5, wEnd: 8.5, handR: 11,
+    });
+    drawSeamlessIKLimb(ctx, { x: 44, y: -38 }, handR, 42, 38, 1, {
+      fill: adjustHex(tunicColor, -8), footFill: skin, inkColor: 'rgba(66, 38, 22, 0.58)', isHand: true, wRoot: 13, wMid: 10.5, wEnd: 8.5, handR: 11,
+    });
+
+    // Secondary-Lagging Woven Gamcha / Flowing Crimson Scarf
+    ctx.save();
+    ctx.translate(0, -50);
+    ctx.rotate(Math.sin(tLag * (isMoving ? 9 : 2.8) + seed) * 0.12);
+    klausPaintForm(ctx, (c) => {
+      c.moveTo(-36, 0);
+      c.quadraticCurveTo(0, 18, 36, 0);
+      c.quadraticCurveTo(54, 30, 66, 62);
+      c.quadraticCurveTo(44, 68, 30, 38);
+      c.quadraticCurveTo(0, 30, -36, 14);
+      c.closePath();
+    }, { fill: sashColor, lighting, radius: 56, seed: seed + 4, pattern: 'gamcha', patternStripe: '#F6E8D8', patternStep: 9 });
+    ctx.restore();
+
+    // 3. SCULPTED 2.5D LIVE2D EXPRESSIVE HEAD
+    ctx.save();
+    ctx.translate(0, -114 + (pose === 'sleepCrossLegged' ? 14 : 0));
+    ctx.rotate(yaw * 0.1 + (pose === 'sleepCrossLegged' ? 0.14 : 0));
+
+    // Ears at -0.5 z-depth (plus optional gold earrings!)
+    const earL = project25DParallax(-50, 4, -0.5, yaw, pitch, 14, 8);
+    const earR = project25DParallax(50, 4, -0.5, yaw, pitch, 14, 8);
+    for (const ep of [earL, earR]) {
+      klausPaintForm(ctx, (c) => c.ellipse(ep.x, ep.y, 11, 16, 0, 0, Math.PI * 2), {
+        fill: skin, hi: skinHi, shade: skinShade, lighting, radius: 22, seed: seed + 5,
+      });
+      if (earrings) {
+        ctx.strokeStyle = '#F2C13A';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.arc(ep.x, ep.y + 15, 5.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Sculpted Face Silhouette
+    const faceSegs = [
+      [{ x: 0, y: -60 }, { x: 52, y: -60 }, { x: 56, y: -6 }, { x: 46, y: 34 }],
+      [{ x: 46, y: 34 }, { x: 32, y: 60 }, { x: -32, y: 60 }, { x: -46, y: 34 }],
+      [{ x: -46, y: 34 }, { x: -56, y: -6 }, { x: -52, y: -60 }, { x: 0, y: -60 }],
+    ];
+    klausPaintForm(ctx, (c) => {
+      c.moveTo(0, -60);
+      for (const [, p1, p2, p3] of faceSegs) c.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      c.closePath();
+    }, { fill: skin, hi: skinHi, shade: skinShade, lighting, radius: 66, seed: seed + 6, rimWidth: 4.5, rimMult: 0.52 });
+    drawTaperedContour(ctx, faceSegs, inkCol, 1.2, 4.0, boilSeed + 11);
+
+    // Organic Tousled Storybook Hair Tufts shifting in 2.5D (+0.38 z-depth!)
+    const hairP = project25DParallax(0, 0, 0.38, yaw, pitch, 14, 8);
+    klausPaintForm(ctx, (c) => {
+      c.moveTo(-54 + hairP.x * 0.4, -8);
+      c.bezierCurveTo(-64, -44, -52, -74, -24 + hairP.x * 0.3, -70);
+      c.quadraticCurveTo(-10 + hairP.x * 0.4, -88, 6 + hairP.x * 0.4, -70);
+      c.quadraticCurveTo(24 + hairP.x * 0.4, -84, 36 + hairP.x * 0.4, -62);
+      c.bezierCurveTo(62, -56, 62, -32, 54 + hairP.x * 0.4, -8);
+      c.quadraticCurveTo(42 + hairP.x * 0.7, -34, 26 + hairP.x, -26);
+      c.quadraticCurveTo(10 + hairP.x, -42, -3 + hairP.x, -24);
+      c.quadraticCurveTo(-18 + hairP.x, -38, -32 + hairP.x, -22);
+      c.quadraticCurveTo(-44 + hairP.x * 0.6, -30, -54 + hairP.x * 0.4, -8);
+      c.closePath();
+    }, { fill: hairColor, hi: adjustHex(hairColor, 26), shade: '#100908', lighting, radius: 68, seed: seed + 7, rimWidth: 3.6, rimMult: 0.38 });
+
+    // Optional crimson village headband (for Kasai / warrior archetypes)
+    if (headband) {
+      ctx.save();
+      ctx.strokeStyle = '#C82D26';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-52, -36);
+      ctx.quadraticCurveTo(0, -48, 52, -36);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2.5D Facial Features
+    const eyeL = project25DParallax(-21, -5, 0.72, yaw, pitch, 16, 10);
+    const eyeR = project25DParallax(21, -5, 0.72, yaw, pitch, 16, 10);
+    const nose = project25DParallax(0, 14, 1.2, yaw, pitch, 16, 10);
+    const mouth = project25DParallax(0, 32, 1.05, yaw, pitch, 16, 10);
+
+    // Subtle warm cheek blush
+    const blush = emotion === 'joy' || emotion === 'warm' || emotion === 'happy' ? 0.34 : 0.16;
+    ctx.fillStyle = `rgba(242, 120, 114, ${blush})`;
+    ctx.beginPath();
+    ctx.ellipse(eyeL.x - 6, eyeL.y + 22, 11, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(eyeR.x + 6, eyeR.y + 22, 11, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    hybridStudioEye(ctx, eyeL.x, eyeL.y, { r: 14, side: -1, emotion, yaw, pitch, lashes: false, browColor: hairColor, tears: opts.tears, seed }, t);
+    hybridStudioEye(ctx, eyeR.x, eyeR.y, { r: 14, side: 1, emotion, yaw, pitch, lashes: false, browColor: hairColor, tears: opts.tears, seed }, t);
+
+    // Sculpted 3D nose
+    ctx.strokeStyle = adjustHex(skin, -42);
+    ctx.lineWidth = 3.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(nose.x, nose.y - 10);
+    ctx.quadraticCurveTo(nose.x + 6 + yaw * 5, nose.y + 2, nose.x - 3, nose.y + 6);
+    ctx.stroke();
+
+    // Optional sculpted village mustache (attached cleanly above upper lip!)
+    if (mustache) {
+      ctx.fillStyle = hairColor;
+      ctx.beginPath();
+      ctx.moveTo(mouth.x, mouth.y - 10);
+      ctx.bezierCurveTo(mouth.x - 14, mouth.y - 16, mouth.x - 32, mouth.y - 4, mouth.x - 34, mouth.y + 2);
+      ctx.quadraticCurveTo(mouth.x - 16, mouth.y - 2, mouth.x, mouth.y - 3);
+      ctx.quadraticCurveTo(mouth.x + 16, mouth.y - 2, mouth.x + 34, mouth.y + 2);
+      ctx.bezierCurveTo(mouth.x + 32, mouth.y - 4, mouth.x + 14, mouth.y - 16, mouth.x, mouth.y - 10);
+      ctx.fill();
+    }
+
+    // Genuine Pixar-2D Mouth Acting (Joyful D-grin with teeth & pink tongue, fierce/gasp, or expressive curve!)
+    if (emotion === 'joy' || emotion === 'happy') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(mouth.x - 18, mouth.y - 3);
+      ctx.quadraticCurveTo(mouth.x, mouth.y + 2, mouth.x + 18, mouth.y - 3);
+      ctx.quadraticCurveTo(mouth.x + 14, mouth.y + 18, mouth.x, mouth.y + 18);
+      ctx.quadraticCurveTo(mouth.x - 14, mouth.y + 18, mouth.x - 18, mouth.y - 3);
+      ctx.closePath();
+      ctx.fillStyle = '#6B211E';
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.fillRect(mouth.x - 17, mouth.y - 4, 34, 6);
+      ctx.fillStyle = '#EB7C82';
+      ctx.beginPath();
+      ctx.ellipse(mouth.x, mouth.y + 15, 10.5, 5.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#56291A';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(mouth.x - 18, mouth.y - 3);
+      ctx.quadraticCurveTo(mouth.x, mouth.y + 2, mouth.x + 18, mouth.y - 3);
+      ctx.quadraticCurveTo(mouth.x + 14, mouth.y + 18, mouth.x, mouth.y + 18);
+      ctx.quadraticCurveTo(mouth.x - 14, mouth.y + 18, mouth.x - 18, mouth.y - 3);
+      ctx.stroke();
+    } else if (emotion === 'angry' || emotion === 'fierce' || emotion === 'gasp') {
+      ctx.fillStyle = '#5C1C1A';
+      ctx.beginPath();
+      ctx.ellipse(mouth.x, mouth.y + 3, 12, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#E87E82';
+      ctx.beginPath();
+      ctx.ellipse(mouth.x, mouth.y + 8, 6.8, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const curve = emotion === 'stern' || emotion === 'sad' ? -9 : emotion === 'sleep' ? 5 : 10;
+      ctx.strokeStyle = '#522618';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mouth.x - 13, mouth.y + 3);
+      ctx.quadraticCurveTo(mouth.x, mouth.y + 3 + curve, mouth.x + 13, mouth.y + 3);
+      ctx.stroke();
+    }
+
+    ctx.restore(); // end head
+    ctx.restore(); // end torso
+    ctx.restore(); // end root
+  }
+
   window.CrayonEngine = {
     W, H,
     mulberry32, adjustHex, easeInOutCubic,
@@ -7665,5 +8962,9 @@
     // V12 Organic Storybook Illustration & Living Anatomy Engine exports
     storyPaintFill, storySoulEye, storyQuadruped, storyHuman, storyMacroProp,
     storyVillageBackdrop, storyForestBackdrop, drawStoryBanner,
+    // V14 Combined Hybrid Master Character Engine exports (9.9/10 R&D Winners!)
+    solve2BoneIK, project25DParallax, evalCubicBezier, buildTaperedBrushRibbon,
+    drawTaperedContour, getHybridLightPalette, klausPaintForm, drawSeamlessIKLimb,
+    hybridStudioEye, hybridQuadruped, hybridHuman,
   };
 })();

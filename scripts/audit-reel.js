@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // ============================================================================
-// Paper-Reel Engine V13 — Anti-Laziness Craft Auditor & 10/10 Frame Rating Gate
+// Paper-Reel Engine V14 — Combined Hybrid Master Craft Auditor & 10/10 Lock
 //
 // Usage:
 //   node scripts/audit-reel.js <demo-dir>
 //   node scripts/audit-reel.js <demo-dir> --init-scorecard [preview-dir]
 //   node scripts/audit-reel.js <demo-dir> --verify-lock
 //
-// Zero external dependencies. Forces honest frame-by-frame visual inspection
-// and blocks final MP4 export until EVERY frame earns a verified 10/10.
+// Enforces V14 Combined Hybrid Master (9.9/10 R&D winners: 2.5D Live2D
+// parallax, tapered 8fps boil ink, Klaus volumetric rim/key lighting,
+// seamless 2-bone IK limbs, Pixar-2D tearful/joyful eyes) AND blocks final
+// MP4 export until EVERY preview frame earns a verified 10/10.
 // ============================================================================
 const fs = require('fs');
 const path = require('path');
@@ -16,33 +18,33 @@ const path = require('path');
 const RUBRIC_CRITERIA = [
   {
     key: 'anatomyCraft',
-    label: 'Character Anatomy & Craftsmanship',
-    rule: 'Organic curved silhouettes, layered clothing/fur/hair/hands/hooves; ZERO boxy rectangles or stick limbs.',
+    label: 'V14 Hybrid Anatomy & Seamless 2-Bone IK',
+    rule: 'Organic bezier silhouettes, seamless 2-bone IK limbs (zero knee/elbow seams), rounded hands with thumbs, tousled hair tufts; ZERO boxy rectangles.',
   },
   {
     key: 'soulfulEyesEmotion',
-    label: 'Soulful Eyes & Emotional Acting',
-    rule: 'Glossy irises, catchlights, expressive brows & mouth matching the exact story beat emotion; NOT dead dots.',
+    label: 'Pixar-2D Soulful Eyes, Tears & Expression Acting',
+    rule: 'Sclera shadow, amber iris bounce, twin catchlights, curved brows, tears on sad/worried, joyful D-grin on joy; NEVER dead black dots.',
   },
   {
     key: 'livingMotion',
-    label: 'Living Motion & Dynamic Pose',
-    rule: 'Visible breathing, stride, action pose, props moving, or camera pan/zoom; NEVER frozen PNG clipart.',
+    label: '2.5D Parallax, 8fps Boil & Secondary Lag Motion',
+    rule: 'Visible 2.5D head parallax, IK stride/pose bend, secondary-lagging ears/tail/scarf/bell, tapered 8fps boil ink, or camera pan/zoom.',
   },
   {
     key: 'worldDepth',
-    label: 'World & Multi-Plane Depth',
-    rule: 'Sky/lighting atmosphere, textured walls/ground/foliage, grounded shadows; NEVER empty flat solid backgrounds.',
+    label: 'World Depth & Klaus Volumetric Scene Lighting',
+    rule: 'Multi-plane backdrop + grounded shadows + Klaus moonlight/sunset/day rim & key lighting matching the exact scene mood.',
   },
   {
     key: 'heroProps',
     label: 'Hero Props & Visual Storytelling',
-    rule: 'Plot-driving objects clearly staged at readable scale with rich craft (bells, ropes, lanterns, sparks, dust).',
+    rule: 'Plot-driving objects clearly staged at readable scale with rich craft (bells, ropes, lanterns, sparks, dust, fireflies).',
   },
   {
     key: 'textureColor',
-    label: 'Color Harmony & 300gsm Gouache Texture',
-    rule: 'Warm mottled pigment shading, harmonious lighting mood, cold-press paper tooth; NOT flat plastic hex fills.',
+    label: 'Gouache Brush Grain, Wet Edge Pooling & 300gsm Tooth',
+    rule: 'Klaus gouache brush texture, wet watercolor pigment edge pooling, woven textiles, and 300gsm paper tooth; NOT flat plastic hex fills.',
   },
   {
     key: 'composition',
@@ -107,7 +109,28 @@ function auditCode(demoDir) {
     );
   } else if (scenesCodeLines < 450) {
     warnings.push(
-      `scenes.js has ${scenesCodeLines} lines. For original bespoke stories, aim for 600-1500+ lines of custom characters, multi-layered environments, and nuanced acting.`,
+      `scenes.js has ${scenesCodeLines} lines. For original bespoke stories, aim for 600-1500+ lines of custom V14 Hybrid characters, multi-layered environments, and nuanced acting.`,
+    );
+  }
+
+  // V14 Combined Hybrid Master Character Engine check (9+ rated R&D winners!)
+  const hybridCalls = (
+    scenesSrc.match(
+      /\b(hybridQuadruped|hybridHuman|klausPaintForm|drawTaperedContour|drawSeamlessIKLimb|hybridStudioEye|solve2BoneIK|project25DParallax)\s*\(/g,
+    ) || []
+  ).length;
+  const lightingProps = (scenesSrc.match(/\blighting\s*:\s*['"](night|sunset|day|campfire|golden|morning)['"]/g) || []).length;
+  stats.hybridCalls = hybridCalls;
+  stats.lightingProps = lightingProps;
+
+  if (hybridCalls < 4) {
+    errors.push(
+      `LEGACY CHARACTER ENGINE DETECTED: Only ${hybridCalls} V14 Hybrid calls found in scenes.js (need >= 4). Upgrade to CE.hybridQuadruped / CE.hybridHuman / CE.klausPaintForm / CE.drawTaperedContour / CE.drawSeamlessIKLimb so characters get 2.5D parallax, tapered 8fps boil ink, 2-bone IK, and Klaus volumetric rim lighting!`,
+    );
+  }
+  if (lightingProps < 2) {
+    warnings.push(
+      `Few explicit scene lighting moods (${lightingProps}). Pass lighting: 'night' | 'sunset' | 'day' | 'campfire' to V14 Hybrid characters so Klaus rim light matches each scene!`,
     );
   }
 
@@ -115,7 +138,7 @@ function auditCode(demoDir) {
   const rawRects = (scenesSrc.match(/\b(fillRect|strokeRect)\s*\(/g) || []).length;
   const organicCalls = (
     scenesSrc.match(
-      /\b(storyQuadruped|storyHuman|storyPaintFill|storySoulEye|storyMacroProp|storyVillageBackdrop|storyForestBackdrop|craftPaperPiece|craftJointedLimb|craftHand|craftFace|craftParticles|livingRig|softCutout|drawStoryChar|bezierCurveTo|quadraticCurveTo)\s*\(/g,
+      /\b(hybridQuadruped|hybridHuman|klausPaintForm|drawTaperedContour|drawSeamlessIKLimb|hybridStudioEye|storyQuadruped|storyHuman|storyPaintFill|storySoulEye|storyMacroProp|storyVillageBackdrop|storyForestBackdrop|craftPaperPiece|craftJointedLimb|craftHand|craftFace|craftParticles|livingRig|softCutout|drawStoryChar|bezierCurveTo|quadraticCurveTo)\s*\(/g,
     ) || []
   ).length;
   stats.rawRects = rawRects;
@@ -138,7 +161,7 @@ function auditCode(demoDir) {
   stats.staticAsteriskCaps = staticAsteriskCaps;
   if (staticAsteriskCaps > 0 || staticModeFlag) {
     errors.push(
-      `STATIC RED CAPTION DETECTED: Remove *word* static markers / mode:'static' in timeline.js so V12 word-by-word active RED karaoke highlights each spoken word dynamically!`,
+      `STATIC RED CAPTION DETECTED: Remove *word* static markers / mode:'static' in timeline.js so word-by-word active RED karaoke highlights each spoken word dynamically!`,
     );
   }
 
@@ -162,7 +185,6 @@ function auditCode(demoDir) {
   );
   stats.shotCount = shotIds;
   stats.transitionTypes = Array.from(transTypes);
-
   if (shotIds < 6) {
     errors.push(`Too few scenes (${shotIds}). Build a complete 6-10 shot emotional arc.`);
   }
@@ -182,7 +204,6 @@ function initScorecard(demoDir, previewDir) {
     .readdirSync(dirToScan)
     .filter((f) => /^frame_\d+\.(jpg|jpeg|png)$/i.test(f))
     .sort();
-
   if (files.length === 0) {
     throw new Error(`No frame_XX.jpg/png files found in ${dirToScan}.`);
   }
@@ -207,7 +228,7 @@ function initScorecard(demoDir, previewDir) {
   });
 
   const scorecard = {
-    version: 'V13-10x10-Perfection-Gate',
+    version: 'V14-Hybrid-10x10-Perfection-Gate',
     demoDir: path.resolve(demoDir),
     previewDir: path.resolve(dirToScan),
     updatedAt: new Date().toISOString(),
@@ -215,7 +236,6 @@ function initScorecard(demoDir, previewDir) {
     criteria: RUBRIC_CRITERIA,
     frames,
   };
-
   const outPath = path.join(demoDir, 'scorecard.json');
   fs.writeFileSync(outPath, JSON.stringify(scorecard, null, 2));
   return { outPath, count: frames.length, scorecard };
@@ -321,21 +341,20 @@ if (require.main === module) {
     console.error('Usage: node scripts/audit-reel.js <demo-dir> [--init-scorecard [preview-dir]] [--verify-lock]');
     process.exit(1);
   }
-
   const initIdx = args.indexOf('--init-scorecard');
   const verifyLock = args.includes('--verify-lock');
 
   if (initIdx >= 0) {
     const maybePrev = args[initIdx + 1] && !args[initIdx + 1].startsWith('--') ? args[initIdx + 1] : null;
     const res = initScorecard(demoDir, maybePrev);
-    console.log(`Initialized 10/10 frame scorecard (${res.count} frames) -> ${res.outPath}`);
+    console.log(`Initialized V14 10/10 frame scorecard (${res.count} frames) -> ${res.outPath}`);
     console.log('Now inspect EVERY frame visually, fix any defect (<10/10), re-render, and run --verify-lock.');
     process.exit(0);
   }
 
   if (verifyLock) {
     const res = verifyScorecardLock(demoDir);
-    console.log('=== PAPER-REEL V13 10/10 PERFECTION LOCK ===');
+    console.log('=== PAPER-REEL V14 HYBRID 10/10 PERFECTION LOCK ===');
     console.log('Code Stats:', JSON.stringify(res.codeAudit.stats));
     if (res.summary) {
       console.log(
@@ -351,21 +370,20 @@ if (require.main === module) {
       for (const e of res.lockErrors) console.error(`  [FAIL] ${e}`);
       process.exit(1);
     }
-    console.log('\nUNLOCKED — Code craft & ALL frames verified 10/10! Ready for full 30fps MP4 render.');
+    console.log('\nUNLOCKED — V14 Hybrid craft & ALL frames verified 10/10! Ready for full 30fps MP4 render.');
     process.exit(0);
   }
 
-  // Default: Code Craft Audit
   const res = auditCode(demoDir);
-  console.log('=== PAPER-REEL V13 ANTI-LAZINESS CODE AUDIT ===');
+  console.log('=== PAPER-REEL V14 COMBINED HYBRID CODE AUDIT ===');
   console.log('Stats:', JSON.stringify(res.stats, null, 2));
   for (const w of res.warnings) console.log(`[WARN] ${w}`);
   for (const e of res.errors) console.error(`[FAIL] ${e}`);
   if (!res.ok) {
-    console.error('\nCODE AUDIT FAILED — Fix anti-laziness errors before previewing.');
+    console.error('\nCODE AUDIT FAILED — Fix V14 Hybrid craft errors before previewing.');
     process.exit(1);
   }
-  console.log('\nCODE AUDIT PASSED!');
+  console.log('\nCODE AUDIT PASSED (V14 Hybrid Master)!');
 }
 
 module.exports = { RUBRIC_CRITERIA, auditCode, initScorecard, verifyScorecardLock };

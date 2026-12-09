@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>V9 Watercolor Storybook Reel Stage</title>
+  <title>Paper-Reel Engine V14 Combined Hybrid Master Stage</title>
   <style>
     @font-face { font-family: 'Anton'; src: url('/fonts/Anton-Regular.ttf') format('truetype'); }
     @font-face { font-family: 'Patrick Hand'; src: url('/fonts/PatrickHand-Regular.ttf') format('truetype'); }
@@ -47,7 +47,7 @@
           await fetch('/done', { method: 'POST' });
           return;
         }
-        const total = TL.TOTAL_FRAMES;
+        const total = TL.TOTAL_FRAMES || Math.round(TL.DURATION * (TL.FPS || 30));
         const fps = TL.FPS || 30;
         for (let f = 0; f < total; f++) {
           TL.renderFrameAtTime(ctx, f / fps);
